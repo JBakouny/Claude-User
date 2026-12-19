@@ -1,0 +1,22 @@
+{
+  "name": "folio-workroom",
+  "version": "1.0.0",
+  "description": "Private project and document workspace for the Claude API",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "vite build --base=./",
+    "dev": "vite"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "dompurify": "^3.5.1",
+    "mammoth": "^1.13.1",
+    "marked": "^18.4.2",
+    "vite": "^8.4.4"
+  },
+  "private": true,
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

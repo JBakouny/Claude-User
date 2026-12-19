@@ -1,0 +1,3 @@
+project_id = "folio-workroom"
+[functions.generate]
+verify_jwt = false

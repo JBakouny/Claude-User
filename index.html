@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Folio · Document workspace</title>
+  </head>
+  <body>
+    <header>
+      <b>Folio<span> / </span></b><span>Document workspace</span
+      ><button id="logout" hidden>Sign out</button>
+    </header>
+    <main id="login">
+      <section class="card">
+        <small>PRIVATE WORKSPACE</small>
+        <h1>Welcome back.</h1>
+        <p>Sign in to your document workspace.</p>
+        <form id="sign">
+          <label
+            >Email<input
+              id="email"
+              required
+              autocomplete="username"
+              type="email" /></label
+          ><label
+            >Password<input
+              required
+              id="password"
+              autocomplete="current-password"
+              type="password" /></label
+          ><button class="primary">Sign in</button>
+        </form>
+      </section>
+    </main>
+    <div id="desk" hidden>
+      <aside>
+        <h2>Projects</h2>
+        <button id="newProject">＋ New project</button>
+        <nav id="projects"></nav>
+      </aside>
+      <main id="editor">
+        <h1 id="heading">Your projects</h1>
+        <p id="empty">Create a project to start drafting.</p>
+        <section id="project" hidden>
+          <details>
+            <summary>Project instructions</summary>
+            <textarea
+              id="pi"
+              maxlength="8000"
+              aria-label="Project instructions"
+            ></textarea
+            ><button id="saveProject">Save project instructions</button>
+          </details>
+          <div class="bar">
+            <label>Document<select id="documents"></select></label
+            ><button id="newDoc">＋ Add document</button>
+          </div>
+          <section id="document" hidden>
+            <details>
+              <summary>Document instructions &amp; source</summary>
+              <textarea
+                id="di"
+                maxlength="8000"
+                aria-label="Document instructions"
+              ></textarea
+              ><button id="saveDoc">Save instructions</button>
+              <p id="source"></p>
+            </details>
+            <section id="history"></section>
+            <form id="compose">
+              <label
+                >Message Claude<textarea
+                  id="prompt"
+                  maxlength="8000"
+                  required
+                  placeholder="Draft, summarize, or revise this document…"
+                ></textarea></label
+              ><button class="primary">Generate</button>
+            </form>
+          </section>
+        </section>
+      </main>
+    </div>
+    <dialog id="create">
+      <form id="createForm">
+        <h2 id="modalTitle"></h2>
+        <label>Title<input id="title" maxlength="160" required /></label>
+        <div id="upload">
+          <label
+            >Source file (optional)<input
+              type="file"
+              id="file"
+              accept=".txt,.md,.docx,.pdf" /></label
+          ><label
+            >Or paste source text<textarea
+              id="paste"
+              maxlength="120000"
+            ></textarea>
+          </label>
+        </div>
+        <label
+          >Instructions<textarea id="instructions" maxlength="8000"></textarea>
+        </label>
+        <div class="bar">
+          <button type="button" id="cancel">Cancel</button
+          ><button class="primary">Create</button>
+        </div>
+        <p id="formError" role="alert"></p>
+      </form>
+    </dialog>
+    <output id="notice" role="status"></output>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
