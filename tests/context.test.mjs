@@ -35,3 +35,22 @@ test("PDF is supplied as a native document block", () => {
   );
   assert.equal(p.messages[0].content[0].source.media_type, "application/pdf");
 });
+test("document-free chat includes only its prompt, supplied history and optional project instructions", () => {
+  const personal = buildRequest(null, null, [], "Hello", "model");
+  assert.deepEqual(personal.messages, [
+    { role: "user", content: [{ type: "text", text: "Hello" }] },
+  ]);
+  assert.doesNotMatch(personal.system, /document/i);
+  const project = buildRequest(
+    { instructions: "Write in French." },
+    null,
+    [{ prompt: "Hello", output: "Bonjour" }],
+    "Continue",
+    "model",
+  );
+  assert.match(project.system, /Write in French/);
+  assert.deepEqual(project.messages.slice(1), [
+    { role: "assistant", content: "Bonjour" },
+    { role: "user", content: "Continue" },
+  ]);
+});

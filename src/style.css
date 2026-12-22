@@ -249,3 +249,106 @@ output:not(:empty) {
     padding: 16px;
   }
 }
+
+.rail-title,
+.composer-actions,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rail-title,
+.composer-actions {
+  justify-content: space-between;
+}
+.rail-title {
+  margin-top: 24px;
+}
+.rail-title h2 {
+  margin: 0;
+  font-size: 20px;
+}
+aside nav {
+  margin-top: 8px;
+}
+#personal {
+  width: 100%;
+  text-align: start;
+}
+#personal[aria-current="true"] {
+  font-weight: 700;
+}
+#description {
+  white-space: pre-wrap;
+  color: #465d55;
+  overflow-wrap: anywhere;
+}
+#threadTitle {
+  margin-top: 30px;
+  overflow-wrap: anywhere;
+}
+.actions {
+  flex-wrap: wrap;
+}
+button.danger {
+  color: #913d2c;
+}
+button.destructive {
+  background: #923c30;
+  border-color: #923c30;
+  color: white;
+}
+#history article {
+  border: 0;
+  padding: 1em 0;
+  background: transparent;
+}
+.ask {
+  margin: 0 0 20px auto;
+  width: fit-content;
+  max-width: 88%;
+  background: #e4ebe3;
+  border-radius: 15px 15px 3px 15px;
+  padding: 9px 15px;
+  font-weight: 500;
+}
+.answer {
+  margin-bottom: 12px;
+}
+#history button {
+  font-size: 13px;
+  margin-inline-end: 8px;
+}
+#compose {
+  border-radius: 18px;
+  box-shadow: 0 4px 16px #193d400a;
+}
+#compose label {
+  margin: 0;
+}
+#compose textarea {
+  border: 0;
+  background: transparent;
+  margin: 5px 0;
+  padding: 8px 0;
+  min-height: 70px;
+}
+#contextLabel {
+  font-size: 13px;
+  color: #4a645e;
+  overflow-wrap: anywhere;
+}
+#compose:focus-within {
+  border-color: #377764;
+}
+@media (max-width: 650px) {
+  .rail-title {
+    margin-top: 10px;
+  }
+  #personal {
+    width: auto;
+  }
+  nav button {
+    max-width: 80vw;
+  }
+}

@@ -4,18 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Folio · Document workspace</title>
+    <title>Folio · Chat workspace</title>
   </head>
   <body>
     <header>
-      <b>Folio<span> / </span></b><span>Document workspace</span
+      <b>Folio<span> / </span></b><span>Chat workspace</span
       ><button id="logout" hidden>Sign out</button>
     </header>
     <main id="login">
       <section class="card">
         <small>PRIVATE WORKSPACE</small>
         <h1>Welcome back.</h1>
-        <p>Sign in to your document workspace.</p>
+        <p>Sign in to your workspace.</p>
         <form id="sign">
           <label
             >Email<input
@@ -35,57 +35,94 @@
     </main>
     <div id="desk" hidden>
       <aside>
-        <h2>Projects</h2>
-        <button id="newProject">＋ New project</button>
-        <nav id="projects"></nav>
+        <button id="personal">Personal chats</button>
+        <div class="rail-title">
+          <h2>Projects</h2>
+          <button id="newProject" aria-label="New project">＋</button>
+        </div>
+        <nav id="projects" aria-label="Projects"></nav>
+        <div class="rail-title">
+          <h2>Chats</h2>
+          <button id="newChat" aria-label="New chat">＋</button>
+        </div>
+        <nav id="chats" aria-label="Chats"></nav>
       </aside>
       <main id="editor">
-        <h1 id="heading">Your projects</h1>
-        <p id="empty">Create a project to start drafting.</p>
+        <h1 id="heading">Personal chats</h1>
+        <p id="description" hidden></p>
         <section id="project" hidden>
-          <details>
-            <summary>Project instructions</summary>
-            <textarea
-              id="pi"
-              maxlength="8000"
-              aria-label="Project instructions"
-            ></textarea
-            ><button id="saveProject">Save project instructions</button>
+          <details id="settings">
+            <summary>Project settings</summary>
+            <label
+              >Project instructions<textarea
+                id="pi"
+                maxlength="8000"
+              ></textarea>
+            </label>
+            <div class="actions">
+              <button id="saveProject">Save instructions</button>
+              <button id="editProject">Edit project details</button>
+              <button id="deleteProject" class="danger">Delete project…</button>
+            </div>
           </details>
           <div class="bar">
-            <label>Document<select id="documents"></select></label
-            ><button id="newDoc">＋ Add document</button>
+            <label>Document<select id="documents"></select></label>
+            <button id="newDoc">＋ Add document</button>
           </div>
-          <section id="document" hidden>
-            <details>
-              <summary>Document instructions &amp; source</summary>
-              <textarea
+          <details id="document" hidden>
+            <summary>Document instructions &amp; source</summary>
+            <label
+              >Document instructions<textarea
                 id="di"
                 maxlength="8000"
-                aria-label="Document instructions"
-              ></textarea
-              ><button id="saveDoc">Save instructions</button>
-              <p id="source"></p>
-            </details>
-            <section id="history"></section>
-            <form id="compose">
-              <label
-                >Message Claude<textarea
-                  id="prompt"
-                  maxlength="8000"
-                  required
-                  placeholder="Draft, summarize, or revise this document…"
-                ></textarea></label
-              ><button class="primary">Generate</button>
-            </form>
-          </section>
+              ></textarea>
+            </label>
+            <button id="saveDoc">Save instructions</button>
+            <p id="source"></p>
+          </details>
         </section>
+        <h2 id="threadTitle">Start a conversation</h2>
+        <section id="history" aria-label="Conversation"></section>
+        <form id="compose">
+          <label for="prompt">Message Claude</label>
+          <textarea
+            id="prompt"
+            maxlength="8000"
+            required
+            dir="auto"
+            placeholder="What would you like to work on?"
+          ></textarea>
+          <div class="composer-actions">
+            <span id="contextLabel"></span
+            ><button class="primary">Send ↑</button>
+          </div>
+        </form>
       </main>
     </div>
+    <dialog
+      id="remove"
+      aria-labelledby="removeTitle"
+      aria-describedby="removeDescription"
+    >
+      <h2 id="removeTitle">Delete project?</h2>
+      <p id="removeDescription"></p>
+      <div class="actions">
+        <button id="keepProject" autofocus>Cancel</button>
+        <button id="confirmDelete" class="destructive">
+          Delete permanently
+        </button>
+      </div>
+    </dialog>
     <dialog id="create">
       <form id="createForm">
         <h2 id="modalTitle"></h2>
         <label>Title<input id="title" maxlength="160" required /></label>
+        <label id="descriptionField"
+          >Description<textarea
+            id="projectDescription"
+            maxlength="2000"
+          ></textarea>
+        </label>
         <div id="upload">
           <label
             >Source file (optional)<input
@@ -99,12 +136,12 @@
             ></textarea>
           </label>
         </div>
-        <label
+        <label id="instructionsField"
           >Instructions<textarea id="instructions" maxlength="8000"></textarea>
         </label>
         <div class="bar">
           <button type="button" id="cancel">Cancel</button
-          ><button class="primary">Create</button>
+          ><button id="submitItem" class="primary">Create</button>
         </div>
         <p id="formError" role="alert"></p>
       </form>

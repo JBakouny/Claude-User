@@ -4,11 +4,17 @@ A private document drafting workspace for one invited collaborator. GitHub Pages
 
 ## What the collaborator can do
 
-Create projects, set project-wide instructions, and add documents with their own instructions. Upload PDF, DOCX, Markdown or plain text, paste a source, or start a blank document. Choose a document, save any instruction edits, and ask Claude to draft or revise it. Each generation is saved with its prompt. Copy the response or download the Markdown. The app renders headings, lists, tables and code. DOCX imports extract plain text. PDFs are sent as native PDF inputs. Files are limited to 2 MiB, extracted text to 120,000 characters and individual outputs to 8,192 tokens. The chosen API model must support the inputs you intend to use. For long outputs request sections or ask Claude to continue.
+After signing in, send a message from **Personal chats** immediately. Use **New chat** to start a separate conversation. The first message gives the chat its sidebar title. Reopen it to see the full transcript and continue. Enter inserts a new line; Ctrl+Enter or ⌘+Enter sends.
+
+Create a project with a name, description and shared instructions. Open it to start a chat with those instructions, resume a project chat, or select one of its documents. A project description is for people navigating the workspace. Selecting a document opens its dedicated conversation. Choose **No document** or **New chat** for a fresh project conversation. Documents support PDF, DOCX, Markdown, plain text, pasted sources and blank drafts. Each document has its own instructions. Copy a response or download the Markdown.
+
+**Project settings** lets the owner edit the description, rename the project, change its instructions or delete it. Deletion requires a separate confirmation naming the project and permanently removes its chats, documents and replies. Cancel or Escape dismisses the confirmation.
+
+The app renders headings, lists, tables and code. DOCX imports extract plain text. PDFs are sent as native PDF inputs. Files are limited to 2 MiB, extracted text to 120,000 characters and individual outputs to 8,192 tokens. The chosen API model must support the inputs you intend to use. For long outputs request sections or ask Claude to continue.
 
 ## Privacy boundary
 
-The only Anthropic endpoint in the code is `POST https://api.anthropic.com/v1/messages`. The function sends the selected document, saved project and document instructions, the three most recent successful or truncated exchanges for that document, and the current request. Other projects, Supabase login email and password, and other documents are outside that payload. Anything you put into those inputs is shared with Anthropic for processing. Replies and sources are stored in your Supabase database. Project administrators can administer that database.
+The only Anthropic endpoint in the code is `POST https://api.anthropic.com/v1/messages`. The function sends the current message and up to three recent successful or truncated exchanges from the same conversation. A project chat also includes its project instructions. A document conversation additionally includes the selected source and its document instructions. A personal chat sends no project or document content. Other projects, Supabase login email and password, and other documents are outside that payload. Anything you put into those inputs is shared with Anthropic for processing. Replies and sources are stored in your Supabase database. Project administrators can administer that database.
 
 There is no Claude.ai sign-in, personal-account connector, browser-session access, admin API, chat-history import, or upstream tool execution. Use a new standard inference key from a dedicated Claude Console workspace. Keep personal data out of this workspace. The app owner supplies the key only to Supabase. Users see their own rows through Postgres row-level security. The service-role key is used only inside the function for generation bookkeeping after the caller is verified. Signing in alone does not grant membership. Browser sessions use memory and refreshing requires a new sign-in.
 
@@ -44,6 +50,10 @@ In **Edge Functions → Secrets**, set these values. Keep them out of the reposi
 | SITE_ORIGIN | Exact Pages origin, e.g. https://jbakouny.github.io (no project path or trailing slash) |
 
 The hosted function also reads Supabase's built-in SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Confirm they are available. The function verifies the access token against Supabase Auth using getUser and checks membership before calling Claude. The config disables the legacy gateway JWT verifier so newer signed user tokens work. Origin matching alone is never used for authorization.
+
+### Updating an existing deployment
+
+After review, apply the new SQL migration first, deploy the updated `generate` function second, then publish the frontend. Merging into `main` automatically starts the Pages workflow. Existing clients can still send `document_id`. The migration creates chat storage, permits turns to belong to a chat or document, and grants project deletion under the existing ownership and membership policy. It contains no deletes or data backfill. Keep the existing Supabase project, login, and function secrets.
 
 ## 3. Specify the login now or later
 
