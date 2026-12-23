@@ -6,7 +6,18 @@ A private document drafting workspace for one invited collaborator. GitHub Pages
 
 After signing in, send a message from **Personal chats** immediately. Use **New chat** to start a separate conversation. The first message gives the chat its sidebar title. Reopen it to see the full transcript and continue. Enter inserts a new line; Ctrl+Enter or ⌘+Enter sends.
 
-Create a project with a name, description and shared instructions. Open it to start a chat with those instructions, resume a project chat, or select one of its documents. A project description is for people navigating the workspace. Selecting a document opens its dedicated conversation. Choose **No document** or **New chat** for a fresh project conversation. Documents support PDF, DOCX, Markdown, plain text, pasted sources and blank drafts. Each document has its own instructions. Copy a response or download the Markdown.
+Create a project with a name, description and shared instructions. Open it to start a chat with those instructions, resume a project chat, or select one of its documents. A project description is for people navigating the workspace. Selecting a document opens its dedicated conversation. Choose **No document** or **New chat** for a fresh project conversation. Documents support PDF, DOCX, Markdown, plain text, pasted sources and blank drafts. Each document has its own instructions.
+
+## Create and download files
+
+Select **Word document**, **Excel workbook** or **PDF / print** beside the message box. Describe the file you want, choose **Create**, then use the download or print button below the reply. Choose **Chat reply** for a normal conversation. The format choice stays active until you change it or switch conversations. Document modes add formatting instructions to the stored prompt and count towards its 8,000-character limit.
+
+- **Download Word** creates an editable A4 DOCX with headings, lists, tables, code and text emphasis. This creates a fresh document from the reply. It does not preserve an uploaded file's original layout or embed external images.
+- **Download Excel** appears for Markdown tables. Each table becomes a worksheet with a frozen header and filters. Surrounding prose is omitted. Formula-like strings remain text.
+- **Print / Save PDF** opens the browser print dialog for the selected reply. Select the PDF destination if supported by your browser.
+- **Plain text** saves the visible text. **Download Markdown** and **Copy** keep the original Markdown.
+
+These actions also work on saved replies. They run in your browser without another Claude request or a file conversion service. Only the selected reply is exported. Check for the output-limit warning before downloading a long document.
 
 **Project settings** lets the owner edit the description, rename the project, change its instructions or delete it. Deletion requires a separate confirmation naming the project and permanently removes its chats, documents and replies. Cancel or Escape dismisses the confirmation.
 

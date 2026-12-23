@@ -2,6 +2,8 @@ import "./style.css";
 import { createClient } from "@supabase/supabase-js";
 import { marked } from "marked";
 import purify from "dompurify";
+import { formatPrompt, readPrompt } from "./formats.mjs";
+import { replyActions } from "./downloads.mjs";
 const $ = (id) => document.getElementById(id);
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -128,6 +130,18 @@ async function loadDocs() {
     ...docs.map((d) => new Option(d.title, d.id)),
   );
 }
+function syncFormat() {
+  const format = $("format").value;
+  const hints = {
+    word: "Download the finished reply as an editable Word file (.docx).",
+    excel: "Export each table to a separate Excel sheet (.xlsx). Only table data is included.",
+    pdf: "Use Print / Save PDF below the reply and select Save as PDF.",
+  };
+  $("formatHint").textContent = hints[format] || "";
+  $("formatHint").hidden = format === "chat";
+  $("send").textContent = format === "chat" ? "Send ↑" : "Create ↑";
+}
+$("format").addEventListener("change", syncFormat);
 async function openThread(c, d) {
   chat = c;
   doc = d;
@@ -149,6 +163,8 @@ async function openThread(c, d) {
     : "";
   $("history").replaceChildren();
   $("prompt").value = "";
+  $("format").value = "chat";
+  syncFormat();
   renderChats();
   if (c || d) await history();
 }
@@ -162,8 +178,9 @@ async function history() {
   );
   $("history").replaceChildren();
   for (const t of turns) {
+    const request = readPrompt(t.prompt);
     const a = node("article", ""),
-      q = node("p", t.prompt);
+      q = node("p", request.text);
     q.dir = "auto";
     q.className = "ask";
     a.append(q);
@@ -196,6 +213,8 @@ async function history() {
           "h2",
           "h3",
           "h4",
+          "h5",
+          "h6",
           "del",
         ],
         ALLOWED_ATTR: [],
@@ -203,23 +222,7 @@ async function history() {
       a.append(out);
       if (t.status === "truncated")
         a.append(node("p", "Output limit reached. Ask Claude to continue."));
-      const save = node("button", "Download Markdown");
-      save.onclick = () => {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(
-          new Blob([t.output], { type: "text/markdown" }),
-        );
-        link.download = (doc?.title || chat.title) + ".md";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-      };
-      const copy = node("button", "Copy");
-      copy.onclick = () =>
-        run(async () => {
-          await navigator.clipboard.writeText(t.output);
-          tell("Copied.");
-        });
-      a.append(copy, save);
+      a.append(replyActions(out, t.output, doc?.title || chat?.title, request.format, tell));
     } else
       a.append(
         node(
@@ -411,8 +414,9 @@ $("prompt").addEventListener("keydown", (event) => {
   }
 });
 action("compose", "submit", async () => {
-  const prompt = $("prompt").value.trim();
-  if (!prompt) return;
+  const request = $("prompt").value.trim();
+  if (!request) return;
+  const prompt = formatPrompt(request, $("format").value);
   if (
     (project && project.instructions !== $("pi").value) ||
     (doc && doc.instructions !== $("di").value)
@@ -424,7 +428,7 @@ action("compose", "submit", async () => {
         .from("chats")
         .insert({
           project_id: project?.id || null,
-          title: Array.from(prompt).slice(0, 72).join(""),
+          title: Array.from(request).slice(0, 72).join(""),
         })
         .select("id,title")
         .single(),

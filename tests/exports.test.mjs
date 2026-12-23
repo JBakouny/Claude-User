@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import JSZip from "jszip";
+import { formatPrompt, readPrompt, fileStem } from "../src/formats.mjs";
+import { makeWord, makeWorkbook } from "../src/office.mjs";
+
+const sample = [
+  "# Class & notes",
+  "Text with **bold**, *italics* and " + String.fromCharCode(96) + "a < b" + String.fromCharCode(96) + ".",
+  "1. First item\n2. Second item\n   - Nested bullet",
+  "عنوان بالعربية",
+  "| ID | Amount | Text |\n|---|---|---|\n| 001 | -12.5 | =1+3 |\n| 002 | 0 | A & B |",
+  "| Name |\n|---|\n| Élise |",
+].join("\n\n");
+
+test("file requests round trip, regular prompts are unchanged, long inputs fail before sending", () => {
+  const text = "Draft a summary\n\nKeep this paragraph.";
+  for (const format of ["chat","word","excel","pdf"])
+    assert.deepEqual(readPrompt(formatPrompt(text,format)), {text,format});
+  assert.equal(formatPrompt(text,"chat"), text);
+  assert.throws(() => formatPrompt("x".repeat(8000),"word"), /Shorten/);
+  assert.equal(fileStem("CON"),"Folio");
+  assert.equal(fileStem('A: "budget" / 2026?.docx'),"A budget 2026");
+  assert.equal(fileStem("ملف.docx"),"ملف");
+});
+
+test("editable Word has paragraphs, nested numbering, RTL, formatting and tables", async () => {
+  const zip = await JSZip.loadAsync(await makeWord(sample), {checkCRC32:true});
+  for (const file of ["[Content_Types].xml","_rels/.rels","word/styles.xml","word/_rels/document.xml.rels"])
+    assert.ok(zip.file(file));
+  const doc = await zip.file("word/document.xml").async("string");
+  assert.match(doc, /Class &amp; notes/);
+  assert.match(doc, /a &lt; b/);
+  assert.match(doc, /w:pStyle w:val="Heading1"/);
+  assert.match(doc, /w:bidi/);
+  assert.match(doc, /w:b\/>.*bold/);
+  assert.match(doc, /w:i\/>.*italics/);
+  assert.equal(doc.match(/<w:tbl>/g).length,2);
+  assert.equal(doc.match(/<w:numPr>/g).length,3);
+  assert.match(doc,/Nested bullet/);
+  const list = await zip.file("word/numbering.xml").async("string");
+  assert.match(list,/decimal/);
+  assert.match(list,/bullet/);
+});
+
+test("workbooks have one filtered sheet per table and keep formula-like cells inert", async () => {
+  const zip = await JSZip.loadAsync(await makeWorkbook(sample), {checkCRC32:true});
+  const sheet = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  assert.match(sheet, /<v>-12.5<\/v>/);
+  assert.match(sheet, />001<\/t>/);
+  assert.match(sheet, />=1\+3<\/t>/);
+  assert.match(sheet, /A &amp; B/);
+  assert.doesNotMatch(sheet, /<f[ >]/);
+  assert.match(sheet, /autoFilter ref="A1:C3"/);
+  assert.match(await zip.file("xl/worksheets/sheet2.xml").async("string"), /Élise/);
+  assert.throws(() => makeWorkbook("No data"), /Markdown table/);
+});
+
+test("untrusted links, control characters and raw HTML cannot introduce active Word content", async () => {
+  const zip = await JSZip.loadAsync(await makeWord("See [here](https://example.org) \x01& <em>notes</em>\n\n<script>ignored()</script>"));
+  const doc = await zip.file("word/document.xml").async("string");
+  assert.match(doc,/here/);
+  assert.doesNotMatch(doc, /example\.org|<script|ignored\(\)|\x01/);
+  assert.doesNotMatch(await zip.file("word/_rels/document.xml.rels").async("string"), /External/);
+});
