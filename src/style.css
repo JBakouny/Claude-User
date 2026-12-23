@@ -234,20 +234,21 @@ output:not(:empty) {
     padding-top: 12px;
   }
 }
+.print-target { display: none; }
 @media print {
-  body.printing * {
-    visibility: hidden;
-  }
-  body.printing .print-target,
-  body.printing .print-target * {
-    visibility: visible;
-  }
+  @page { margin: 18mm; }
+  body.printing { background: white; color: black; }
+  body.printing > :not(.print-target) { display: none !important; }
   body.printing .print-target {
-    position: absolute;
-    inset: 0;
-    background: white;
-    padding: 16px;
+    display: block;
+    overflow-wrap: anywhere;
+    font: 12pt/1.45 Georgia, serif;
   }
+  .print-target h1 { font-size: 22pt; }
+  .print-target :is(h1,h2,h3,h4,h5,h6) { break-after: avoid; }
+  .print-target pre { white-space: pre-wrap; }
+  .print-target table { border-collapse: collapse; max-width: 100%; }
+  .print-target tr { break-inside: avoid; }
 }
 
 .rail-title,
@@ -317,8 +318,16 @@ button.destructive {
 }
 #history button {
   font-size: 13px;
-  margin-inline-end: 8px;
 }
+.exports { gap: 6px; }
+.exports button { padding: 7px 10px; }
+.exports button:hover { border-color: #327362; }
+.exports button.primary { order: -1; }
+.exports span, #formatHint { font-size: 13px; color: #4a645e; }
+#formatHint { margin: 8px 0 0; }
+.composer-actions { flex-wrap: wrap; }
+#format { width: auto; margin-inline-start: auto; font-size: 14px; padding: 9px 6px; }
+#send { white-space: nowrap; }
 #compose {
   border-radius: 18px;
   box-shadow: 0 4px 16px #193d400a;
@@ -342,6 +351,8 @@ button.destructive {
   border-color: #377764;
 }
 @media (max-width: 650px) {
+  #contextLabel { flex-basis: 100%; }
+  #format { margin-inline-start: 0; max-width: 100%; }
   .rail-title {
     margin-top: 10px;
   }

@@ -93,9 +93,16 @@
             placeholder="What would you like to work on?"
           ></textarea>
           <div class="composer-actions">
-            <span id="contextLabel"></span
-            ><button class="primary">Send ↑</button>
+            <span id="contextLabel"></span>
+            <select id="format" aria-label="Output format">
+              <option value="chat">Chat reply</option>
+              <option value="word">Word document</option>
+              <option value="excel">Excel workbook</option>
+              <option value="pdf">PDF / print</option>
+            </select>
+            <button class="primary" id="send">Send ↑</button>
           </div>
+          <p id="formatHint" hidden></p>
         </form>
       </main>
     </div>
