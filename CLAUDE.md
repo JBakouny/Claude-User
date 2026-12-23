@@ -2,6 +2,28 @@
 
 Folio is the Claude-User app. Read README.md, package.json and .github/workflows/pages.yml before changing the project. Check git status first and preserve local work. Use a review branch. A push to main publishes the frontend automatically.
 
+## Architecture
+
+Folio is a static Vite site with a Supabase backend. There is no other server.
+
+| Part | Where | Role |
+| --- | --- | --- |
+| Frontend | index.html, src/app.js, src/style.css | Plain JavaScript, no framework. Sign-in, projects, documents, chats and the composer. Sessions live in memory, so a refresh signs the user out. |
+| Exports | src/formats.mjs, src/downloads.mjs, src/office.mjs | Run in the browser on a saved reply. No extra Claude request. |
+| Backend | supabase/functions/generate | index.ts checks origin, user, membership and input, records the turn and calls the Messages API. context.mjs builds the request body. |
+| Database | supabase/migrations | workroom_members, projects, documents, chats and turns, all under row-level security. |
+
+Rules that are easy to break:
+
+- A turn belongs to exactly one chat or one document. Clients can read turns but only the function writes them, using the service role.
+- Each user can have one pending turn (the single_generation index). One left pending for over five minutes is marked failed on the next request.
+- The function sends at most three earlier successful or truncated exchanges, plus project and document instructions where they apply.
+- The format instructions in src/formats.mjs are stored inside the prompt, and readPrompt recognizes them by exact prefix. If you change the wording, old replies lose their saved format and show the raw instructions.
+- Uploaded sources sit in documents.source: extracted text, or base64 for a PDF. Supabase Storage is not used.
+- Never edit a migration that has been applied. Add a new one.
+
+Production is https://jbakouny.github.io/Claude-User/ with Supabase project odgddxygwbyzghgwbuwl (organization Claude, project Claude-User). Keep that project. Public sign-ups are disabled there.
+
 ## Set up a development workstation
 
 1. Use Git, Node 24 and npm. Install with npm ci from the repository root. Run npm test and npm run build. The tests use local fixtures and embedded PostgreSQL. They need no credentials or billed Claude calls.
@@ -10,9 +32,35 @@ Folio is the Claude-User app. Read README.md, package.json and .github/workflows
 4. For local function testing, serve generate with the Supabase CLI using a local ignored environment file. Set SITE_ORIGIN to the exact Vite origin. Keep ANTHROPIC_API_KEY and CLAUDE_MODEL in the function environment only. Without a key, exercise the offline tests and the unconfigured-generation path. Avoid paid generation unless expressly authorized. Do not copy production credentials or user data to a development system.
 5. For deployment maintenance, keep the existing GitHub Pages and Supabase services. Read the current GitHub Actions public URL and compare it with the selected Claude organization project before any authorized remote work. A production dashboard migration may already exist outside CLI history. Compare schema and history before applying any changes. Do not deploy, change credentials, or modify remote data as part of setup.
 
+## Claude Code cloud sessions
+
+These steps were run in a cloud container in December 2026 with Node 24.24.0, Supabase CLI 3.8.0 and Deno 2.9.10. Background processes stop when the container restarts, so start at step 2 again after a restart.
+
+1. Tools. The container defaults to Node 22. Run `export PATH=/opt/node24/bin:$PATH`, then `npm i -g supabase@3.8.0 deno@2.9.10` and `npm ci`.
+2. Docker. If `docker info` fails, start `dockerd` in the background. If it reports a stale /var/run/docker.pid and no dockerd is running, remove that file first.
+3. Images. Layers from the default registry come from a CloudFront host that the network policy blocks. Run `export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io` before any supabase command.
+4. Start the parts Folio uses: `supabase start -x vector,logflare,imgproxy,realtime,storage-api,mailpit,supavisor`. If it reports that the database is not ready, run `supabase stop` and start again. Local data is kept.
+5. Write .env.local from `supabase status -o json` (API_URL and PUBLISHABLE_KEY). That output also contains the local secret keys, so send it to a file outside the repository instead of the screen.
+6. Create supabase/functions/.env.local (ignored by Git) with `SITE_ORIGIN=http://localhost:5173`, `DENO_TLS_CA_STORE=system` and `SSL_CERT_FILE=/root/.cache/deno/sandbox-ca.crt`. Copy the proxy certificate into the function container: `docker cp /root/.ccr/ca-bundle.crt supabase_edge_runtime_folio-workroom:/root/.cache/deno/sandbox-ca.crt`. Without it the function fails with BOOT_ERROR because it cannot download its npm import. DENO_CERT alone does not work.
+7. Run `supabase functions serve generate --env-file supabase/functions/.env.local` and `npm run dev -- --port 5173 --strictPort` in the background. The app is at http://localhost:5173/. SITE_ORIGIN must match that origin exactly, so 127.0.0.1 is refused.
+
+The URL is only reachable inside the container. Drive it with the preinstalled Playwright.
+
+### Testing generation without spending credits
+
+With no ANTHROPIC_API_KEY the function answers 503 "Owner must configure Claude API access." and records no turn. To test successful replies, run index.ts with host Deno and a `--preload` file, kept outside the repository, that replaces fetch for api.anthropic.com with a canned answer and points Deno.serve at a spare port. Pass `--allow-net=127.0.0.1` so a mistake cannot reach Anthropic, give it the local Supabase values and a dummy key, and route the browser's /functions/v1/generate requests to that port. Create disposable users through the local admin API and delete them afterwards.
+
+### Checking production without changing it
+
+Safe requests: load the site, GET auth/v1/health and auth/v1/settings, read tables with the public key and no sign-in (expect 401), and send OPTIONS to the function (204 from https://jbakouny.github.io, 403 from any other origin). Do not sign in, POST to the function or run linked Supabase commands without the owner's approval. The proxy blocks the GitHub Actions variables, but the public URL and key can be read from the live JavaScript.
+
+A match for `sb_secret_` in the bundle is a prefix check inside supabase-js. Treat it as a leak only if key characters follow the prefix.
+
 ## What to test
 
 - Preserve email/password sign-in, membership, row-level security, project ownership, and existing chat and document history.
 - Test personal chats without a source, project instructions, selection of a single document and reopening a saved chat. Test deletion only with disposable data.
 - The composer and conversation views live in src/app.js. The output modes are in src/formats.mjs, browser actions in src/downloads.mjs and Office packaging in src/office.mjs. Use saved or synthetic replies to test export. Verify Word headings, Arabic, lists, Excel cells, print isolation, plain text and Markdown.
 - The backend is supabase/functions/generate. Keep model access server-side. Never place service credentials in a browser bundle, a Git commit, a prompt or a log.
+
+Keep this file current. When a change affects the architecture, setup or production facts above, update it in the same branch.
