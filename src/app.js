@@ -99,7 +99,7 @@ function resetComposer() {
   $("prompt").value = "";
   $("format").value = "chat";
   syncFormat();
-  setWeb(false);
+  setWeb(true);
   setPictures([]);
 }
 function link(title, current, open) {
@@ -442,10 +442,7 @@ function syncFormat() {
   $("formatHint").hidden = format === "chat";
 }
 $("format").onchange = syncFormat;
-function setWeb(value) {
-  $("web").setAttribute("aria-pressed", value);
-  $("webHint").hidden = !value;
-}
+const setWeb = (value) => $("web").setAttribute("aria-pressed", value);
 $("web").onclick = () => setWeb($("web").getAttribute("aria-pressed") !== "true");
 function setPictures(list) {
   pictures = list;

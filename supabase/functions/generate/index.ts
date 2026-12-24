@@ -285,7 +285,7 @@ Deno.serve(async (req) => {
       if (!output) throw Error("Claude returned no text.");
       return finish({
         output,
-        status: ["max_tokens", "pause_turn"].includes(stop) ? "truncated" : "complete",
+        status: stop === "max_tokens" ? "truncated" : "complete",
       });
     };
     if (input.stream === true) {

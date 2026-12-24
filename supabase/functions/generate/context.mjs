@@ -6,8 +6,6 @@ export const memoryLimit = 16000;
 export const maxImages = 4;
 // Pictures from earlier messages that are sent again, newest first.
 export const historyImages = 4;
-const maxSearches = 5,
-  maxRounds = 4;
 
 export const validImages = (images) =>
   Array.isArray(images) &&
@@ -87,8 +85,8 @@ export function buildRequest(project, doc, history, prompt, model, memory, optio
       .filter(Boolean)
       .join("\n\n"),
     messages,
-    // This version works with every current model, and max_uses limits the whole reply.
-    ...(webSearch && { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: maxSearches }] }),
+    // This version works with every current model.
+    ...(webSearch && { tools: [{ type: "web_search_20250305", name: "web_search" }] }),
   };
 }
 
@@ -209,7 +207,7 @@ async function readStream(body, reply, { onText, onSearch }) {
 }
 
 /**
- * Runs one reply to its end. Long searches can pause, and are then continued a few times.
+ * Runs one reply to its end. Long searches can pause, and are then continued until the time limit in `ask`.
  * Web sources are added at the end as footnotes.
  * @returns {Promise<{output: string, stop: string}>}
  */
@@ -217,10 +215,10 @@ export async function converse(body, ask, { onText = (_) => {}, onSearch = (_) =
   const reply = { output: "", held: "", gap: false, sources: new Map() };
   let messages = body.messages,
     result;
-  for (let round = 1; ; round++) {
+  for (;;) {
     const upstream = await ask({ ...body, messages, stream: true });
     result = await readStream(upstream.body, reply, { onText, onSearch });
-    if (result.stop !== "pause_turn" || round === maxRounds) break;
+    if (result.stop !== "pause_turn") break;
     messages = [...messages, { role: "assistant", content: result.content }];
   }
   if (reply.sources.size) {
