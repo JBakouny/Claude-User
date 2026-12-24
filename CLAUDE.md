@@ -24,6 +24,7 @@ Rules that are easy to break:
 - The format instructions in src/formats.mjs are stored inside the prompt, and readPrompt recognizes them by exact prefix. If you change the wording, keep the old version recognized, as `earlier` does for the Folio wording.
 - Uploaded sources sit in documents.source: extracted text, or base64 for a PDF. Supabase Storage is not used.
 - Release in this order: migration, function, then merge to main. The frontend from December 24, 2026 needs 202612240001_memory.sql.
+- The live database has no Supabase CLI migration history. All three migrations up to 202612240001_memory.sql are applied there (the last on December 24, 2026, through the Management API). Do not run `supabase db push` against it: it would try to apply them again. Compare the live schema first, then apply only the new file in one transaction.
 - The repository is public. Keep real project content, memories and exports out of it, including test fixtures.
 - Never edit a migration that has been applied. Add a new one.
 
