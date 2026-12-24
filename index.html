@@ -4,153 +4,188 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Folio · Chat workspace</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Claude JBakouny Portal</title>
   </head>
   <body>
-    <header>
-      <b>Folio<span> / </span></b><span>Chat workspace</span
-      ><button id="logout" hidden>Sign out</button>
-    </header>
     <main id="login">
       <section class="card">
-        <small>PRIVATE WORKSPACE</small>
-        <h1>Welcome back.</h1>
-        <p>Sign in to your workspace.</p>
+        <h1>Claude JBakouny Portal</h1>
+        <p>Sign in to your private workspace.</p>
         <form id="sign">
-          <label
-            >Email<input
-              id="email"
-              required
-              autocomplete="username"
-              type="email" /></label
-          ><label
-            >Password<input
-              required
-              id="password"
-              autocomplete="current-password"
-              type="password" /></label
-          ><button class="primary">Sign in</button>
+          <label>Email<input id="email" required autocomplete="username" type="email" /></label>
+          <label>Password<input id="password" required autocomplete="current-password" type="password" /></label>
+          <button class="primary">Sign in</button>
         </form>
+        <p class="fine">A private app that uses the Claude API. Not an official Anthropic product.</p>
       </section>
     </main>
     <div id="desk" hidden>
-      <aside>
-        <button id="personal">Personal chats</button>
-        <div class="rail-title">
-          <h2>Projects</h2>
-          <button id="newProject" aria-label="New project">＋</button>
+      <aside id="sidebar" aria-label="Sidebar">
+        <div class="brand">
+          <span>Claude JBakouny Portal</span>
+          <button class="icon" id="hideSidebar" aria-label="Close sidebar">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" /><path d="M7.5 3.5v13" /></svg>
+          </button>
         </div>
-        <nav id="projects" aria-label="Projects"></nav>
-        <div class="rail-title">
-          <h2>Chats</h2>
-          <button id="newChat" aria-label="New chat">＋</button>
+        <button id="newChat" class="row"><span class="plus" aria-hidden="true">+</span>New chat</button>
+        <input id="search" type="search" placeholder="Search chats and projects" aria-label="Search chats and projects" />
+        <div id="lists">
+          <div class="rail-title">
+            <h2>Projects</h2>
+            <button class="icon" id="newProject" aria-label="New project">+</button>
+          </div>
+          <nav id="projects" aria-label="Projects"></nav>
+          <h2 id="starredTitle">Starred</h2>
+          <nav id="starred" aria-label="Starred chats"></nav>
+          <h2>Recents</h2>
+          <nav id="chats" aria-label="Chats"></nav>
+          <p id="noMatch" class="fine" hidden>No matches.</p>
         </div>
-        <nav id="chats" aria-label="Chats"></nav>
+        <details id="account" class="menu up">
+          <summary><span id="avatar" aria-hidden="true"></span><span id="who"></span></summary>
+          <div>
+            <button id="personalMemory">Personal memory</button>
+            <button id="openImport">Import from Claude</button>
+            <button id="logout">Sign out</button>
+          </div>
+        </details>
       </aside>
-      <main id="editor">
-        <h1 id="heading">Personal chats</h1>
-        <p id="description" hidden></p>
-        <section id="project" hidden>
-          <details id="settings">
-            <summary>Project settings</summary>
-            <label
-              >Project instructions<textarea
-                id="pi"
-                maxlength="8000"
-              ></textarea>
-            </label>
-            <div class="actions">
-              <button id="saveProject">Save instructions</button>
-              <button id="editProject">Edit project details</button>
-              <button id="deleteProject" class="danger">Delete project…</button>
+      <div id="shade"></div>
+      <main id="editor" data-view="home">
+        <div id="topbar">
+          <button class="icon" id="showSidebar" aria-label="Open sidebar">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" /><path d="M7.5 3.5v13" /></svg>
+          </button>
+          <button id="crumb" hidden dir="auto"></button>
+          <h1 id="threadTitle" dir="auto"></h1>
+          <details id="threadMenu" class="menu" hidden>
+            <summary aria-label="Chat options">⋯</summary>
+            <div>
+              <button id="starChat">Star</button>
+              <button id="renameChat">Rename</button>
+              <button id="deleteChat" class="danger">Delete</button>
             </div>
           </details>
-          <div class="bar">
-            <label>Document<select id="documents"></select></label>
-            <button id="newDoc">＋ Add document</button>
+        </div>
+        <h1 id="greeting"></h1>
+        <section id="projectHead">
+          <div class="rail-title">
+            <h1 id="heading" dir="auto"></h1>
+            <details id="projectMenu" class="menu">
+              <summary aria-label="Project options">⋯</summary>
+              <div>
+                <button id="editProject">Edit details</button>
+                <button id="deleteProject" class="danger">Delete project</button>
+              </div>
+            </details>
           </div>
-          <details id="document" hidden>
-            <summary>Document instructions &amp; source</summary>
-            <label
-              >Document instructions<textarea
-                id="di"
-                maxlength="8000"
-              ></textarea>
-            </label>
-            <button id="saveDoc">Save instructions</button>
-            <p id="source"></p>
-          </details>
+          <p id="description" dir="auto" hidden></p>
         </section>
-        <h2 id="threadTitle">Start a conversation</h2>
+        <details id="document" hidden>
+          <summary id="source"></summary>
+          <label>Instructions for this file<textarea id="di" maxlength="8000" dir="auto"></textarea></label>
+          <button id="saveDoc">Save instructions</button>
+        </details>
         <section id="history" aria-label="Conversation"></section>
         <form id="compose">
-          <label for="prompt">Message Claude</label>
-          <textarea
-            id="prompt"
-            maxlength="8000"
-            required
-            dir="auto"
-            placeholder="What would you like to work on?"
-          ></textarea>
+          <label for="prompt" class="sr">Message Claude</label>
+          <textarea id="prompt" maxlength="8000" required dir="auto" rows="1" placeholder="How can I help you today?"></textarea>
           <div class="composer-actions">
-            <span id="contextLabel"></span>
+            <button type="button" class="icon" id="attach" aria-label="Add a file to this project">+</button>
+            <span id="contextLabel" dir="auto"></span>
             <select id="format" aria-label="Output format">
               <option value="chat">Chat reply</option>
               <option value="word">Word document</option>
               <option value="excel">Excel workbook</option>
               <option value="pdf">PDF / print</option>
             </select>
-            <button class="primary" id="send">Send ↑</button>
+            <button class="primary" id="send" aria-label="Send message">↑</button>
           </div>
           <p id="formatHint" hidden></p>
         </form>
+        <p id="caution" class="fine">Claude can make mistakes. Please double-check responses.</p>
+        <section id="projectBody">
+          <div>
+            <h2>Chats</h2>
+            <nav id="projectChats" aria-label="Project chats"></nav>
+            <p id="noChats" class="fine">No chats in this project yet.</p>
+          </div>
+          <div class="panel">
+            <section>
+              <div class="rail-title"><h2>Memory</h2><button class="icon" id="projectMemory" aria-label="Edit project memory">✎</button></div>
+              <p id="memoryPreview" dir="auto"></p>
+              <p id="memoryDate" class="fine"></p>
+            </section>
+            <section>
+              <div class="rail-title"><h2>Instructions</h2><button class="icon" id="editInstructions" aria-label="Edit project instructions">✎</button></div>
+              <p id="instructionsPreview" dir="auto"></p>
+            </section>
+            <section>
+              <div class="rail-title"><h2>Files</h2><button class="icon" id="newDoc" aria-label="Add file">+</button></div>
+              <ul id="documents"></ul>
+              <p id="noFiles" class="fine">Add PDFs, Word files or text to chat about them.</p>
+            </section>
+          </div>
+        </section>
       </main>
     </div>
-    <dialog
-      id="remove"
-      aria-labelledby="removeTitle"
-      aria-describedby="removeDescription"
-    >
-      <h2 id="removeTitle">Delete project?</h2>
+    <dialog id="remove" aria-labelledby="removeTitle" aria-describedby="removeDescription">
+      <h2 id="removeTitle"></h2>
       <p id="removeDescription"></p>
-      <div class="actions">
-        <button id="keepProject" autofocus>Cancel</button>
-        <button id="confirmDelete" class="destructive">
-          Delete permanently
-        </button>
+      <div class="actions end">
+        <button id="keepItem" autofocus>Cancel</button>
+        <button id="confirmDelete" class="destructive">Delete permanently</button>
       </div>
     </dialog>
-    <dialog id="create">
+    <dialog id="create" aria-labelledby="modalTitle">
       <form id="createForm">
         <h2 id="modalTitle"></h2>
-        <label>Title<input id="title" maxlength="160" required /></label>
-        <label id="descriptionField"
-          >Description<textarea
-            id="projectDescription"
-            maxlength="2000"
-          ></textarea>
-        </label>
+        <label id="titleField">Name<input id="title" maxlength="160" required dir="auto" /></label>
+        <label id="descriptionField">Description<textarea id="projectDescription" maxlength="2000" dir="auto"></textarea></label>
         <div id="upload">
-          <label
-            >Source file (optional)<input
-              type="file"
-              id="file"
-              accept=".txt,.md,.docx,.pdf" /></label
-          ><label
-            >Or paste source text<textarea
-              id="paste"
-              maxlength="120000"
-            ></textarea>
-          </label>
+          <label>File<input type="file" id="file" accept=".txt,.md,.docx,.pdf" /></label>
+          <label>Or paste text<textarea id="paste" maxlength="120000" dir="auto"></textarea></label>
         </div>
-        <label id="instructionsField"
-          >Instructions<textarea id="instructions" maxlength="8000"></textarea>
-        </label>
-        <div class="bar">
-          <button type="button" id="cancel">Cancel</button
-          ><button id="submitItem" class="primary">Create</button>
-        </div>
+        <label id="instructionsField"><span id="instructionsLabel">Instructions</span><textarea id="instructions" maxlength="8000" dir="auto"></textarea></label>
         <p id="formError" role="alert"></p>
+        <div class="actions end">
+          <button type="button" id="cancel">Cancel</button>
+          <button id="submitItem" class="primary">Create</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="memory" class="wide" aria-labelledby="memoryTitle">
+      <form id="memoryForm">
+        <h2 id="memoryTitle"></h2>
+        <p id="memoryScope" class="fine"></p>
+        <label class="check"><input type="checkbox" id="memoryEnabled" />Use this memory in replies</label>
+        <label class="sr" for="memoryText">Memory</label>
+        <textarea id="memoryText" maxlength="16000" dir="auto" placeholder="Nothing remembered yet. Write notes here, or let Claude build them from your chats and files."></textarea>
+        <p class="fine">Update from work asks Claude to read the recent chats and text files here and rewrite these notes. It makes one paid API request.</p>
+        <p id="memoryError" role="alert"></p>
+        <div class="actions end">
+          <button type="button" id="refreshMemory" class="start">Update from work</button>
+          <button type="button" id="closeMemory">Cancel</button>
+          <button class="primary" id="saveMemory">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="import" class="wide" aria-labelledby="importTitle">
+      <form id="importForm">
+        <h2 id="importTitle">Import from Claude</h2>
+        <p class="fine">In Claude, open Settings, then Privacy, and export your data. Choose the ZIP or JSON files you receive. They are read in this browser, and only what you tick is saved to your workspace.</p>
+        <label>Export files<input type="file" id="exportFiles" accept=".zip,.json" multiple /></label>
+        <div id="importChoices" hidden>
+          <input id="importSearch" type="search" placeholder="Filter by name" aria-label="Filter by name" />
+          <div id="importList"></div>
+          <label id="importTargetField">Put chats without a project in<select id="importTarget"></select></label>
+        </div>
+        <p id="importError" role="alert"></p>
+        <div class="actions end">
+          <button type="button" id="closeImport">Cancel</button>
+          <button class="primary" id="runImport" disabled>Import</button>
+        </div>
       </form>
     </dialog>
     <output id="notice" role="status"></output>

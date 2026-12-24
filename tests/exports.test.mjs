@@ -19,7 +19,9 @@ test("file requests round trip, regular prompts are unchanged, long inputs fail 
     assert.deepEqual(readPrompt(formatPrompt(text,format)), {text,format});
   assert.equal(formatPrompt(text,"chat"), text);
   assert.throws(() => formatPrompt("x".repeat(8000),"word"), /Shorten/);
-  assert.equal(fileStem("CON"),"Folio");
+  const saved = "Folio will create the file from your reply. " + formatPrompt(text,"word").split("your reply. ")[1];
+  assert.deepEqual(readPrompt(saved), {text,format:"word"}, "replies saved before the rename keep their format");
+  assert.equal(fileStem("CON"),"Portal document");
   assert.equal(fileStem('A: "budget" / 2026?.docx'),"A budget 2026");
   assert.equal(fileStem("ملف.docx"),"ملف");
 });

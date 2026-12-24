@@ -1,12 +1,30 @@
-# Claude-User · Folio
+# Claude JBakouny Portal
 
-A private document drafting workspace for one invited collaborator. GitHub Pages serves the interface. Supabase authenticates the user, stores their work, and calls the Anthropic Messages API. The collaborator signs in with the login you create.
+A private chat workspace for one invited collaborator, laid out like the Claude app. It was previously called Folio. GitHub Pages serves the interface. Supabase authenticates the user, stores their work, and calls the Anthropic Messages API. It is not an official Anthropic product.
 
 ## What the collaborator can do
 
-After signing in, send a message from **Personal chats** immediately. Use **New chat** to start a separate conversation. The first message gives the chat its sidebar title. Reopen it to see the full transcript and continue. Enter inserts a new line; Ctrl+Enter or ⌘+Enter sends.
+- **Chats.** Type on the home screen to start a chat. Replies appear as they are written. Enter sends and Shift+Enter adds a line. On a phone, use the arrow button. Star, rename or delete a chat from its ⋯ menu.
+- **Projects.** A project page holds its chats, memory, instructions and files. Every chat in the project uses its instructions and memory.
+- **Files.** Add PDF, DOCX, Markdown or plain text, or paste text. Each file has its own conversation and instructions.
+- **Search.** The sidebar search filters projects and chats by name.
 
-Create a project with a name, description and shared instructions. Open it to start a chat with those instructions, resume a project chat, or select one of its documents. A project description is for people navigating the workspace. Selecting a document opens its dedicated conversation. Choose **No document** or **New chat** for a fresh project conversation. Documents support PDF, DOCX, Markdown, plain text, pasted sources and blank drafts. Each document has its own instructions.
+## Memory
+
+Each project has one memory, and personal chats share another. Projects do not see each other's memory. Open it from the project page, or from **Personal memory** in the account menu.
+
+- Edit the notes by hand, or turn them off without deleting them.
+- **Update from work** asks Claude to read up to 60 recent exchanges from chats, up to 60 about files, and the text files in that scope, then rewrite the notes. It makes one paid API request, and it only runs when you press it. PDFs are not read, but conversations about them are.
+
+## Import from Claude
+
+**Import from Claude** in the account menu reads the ZIP or JSON files from a claude.ai data export (Settings, then Privacy). The files are opened in the browser, and only the ticked items are saved.
+
+- A project brings its description, instructions, text files and memory, plus any chats the export links to it.
+- Chats become ordinary chats. If the export does not say which project a chat belongs to, choose one in the import window.
+- Projects are matched by name and chats by ID, so importing twice does not create duplicates. Existing descriptions and instructions are kept.
+
+Anthropic does not document the export format. The importer recognizes records by their shape and is tested with synthetic files.
 
 ## Create and download files
 
@@ -19,15 +37,15 @@ Select **Word document**, **Excel workbook** or **PDF / print** beside the messa
 
 These actions also work on saved replies. They run in your browser without another Claude request or a file conversion service. Only the selected reply is exported. Check for the output-limit warning before downloading a long document.
 
-**Project settings** lets the owner edit the description, rename the project, change its instructions or delete it. Deletion requires a separate confirmation naming the project and permanently removes its chats, documents and replies. Cancel or Escape dismisses the confirmation.
+Deleting a project, chat or file asks for confirmation first and is permanent.
 
 The app renders headings, lists, tables and code. DOCX imports extract plain text. PDFs are sent as native PDF inputs. Files are limited to 2 MiB, extracted text to 120,000 characters and individual outputs to 8,192 tokens. The chosen API model must support the inputs you intend to use. For long outputs request sections or ask Claude to continue.
 
 ## Privacy boundary
 
-The only Anthropic endpoint in the code is `POST https://api.anthropic.com/v1/messages`. The function sends the current message and up to three recent successful or truncated exchanges from the same conversation. A project chat also includes its project instructions. A document conversation additionally includes the selected source and its document instructions. A personal chat sends no project or document content. Other projects, Supabase login email and password, and other documents are outside that payload. Anything you put into those inputs is shared with Anthropic for processing. Replies and sources are stored in your Supabase database. Project administrators can administer that database.
+The only Anthropic endpoint in the code is `POST https://api.anthropic.com/v1/messages`. The function sends the current message and up to ten recent exchanges from the same conversation, within about 60,000 characters. A project chat also includes its project instructions and memory. A document conversation additionally includes the selected source and its document instructions. A personal chat includes the personal memory and no project or document content. **Update from work** sends the recent conversations and text files of one project, or the recent personal chats. Other projects, Supabase login email and password, and other documents are outside that payload. Anything you put into those inputs is shared with Anthropic for processing. Replies and sources are stored in your Supabase database. Project administrators can administer that database.
 
-There is no Claude.ai sign-in, personal-account connector, browser-session access, admin API, chat-history import, or upstream tool execution. Use a new standard inference key from a dedicated Claude Console workspace. Keep personal data out of this workspace. The app owner supplies the key only to Supabase. Users see their own rows through Postgres row-level security. The service-role key is used only inside the function for generation bookkeeping after the caller is verified. Signing in alone does not grant membership. Browser sessions use memory and refreshing requires a new sign-in.
+There is no Claude.ai sign-in, personal-account connector, browser-session access, admin API, or upstream tool execution. Use a new standard inference key from a dedicated Claude Console workspace. Keep personal data out of this workspace. The app owner supplies the key only to Supabase. Users see their own rows through Postgres row-level security. The service-role key is used only inside the function for generation bookkeeping after the caller is verified. Signing in alone does not grant membership. Browser sessions use memory and refreshing requires a new sign-in.
 
 ## 1. Set up a Claude API key with a monthly limit
 
@@ -64,7 +82,7 @@ The hosted function also reads Supabase's built-in SUPABASE_URL, SUPABASE_ANON_K
 
 ### Updating an existing deployment
 
-After review, apply the new SQL migration first, deploy the updated `generate` function second, then publish the frontend. Merging into `main` automatically starts the Pages workflow. Existing clients can still send `document_id`. The migration creates chat storage, permits turns to belong to a chat or document, and grants project deletion under the existing ownership and membership policy. It contains no deletes or data backfill. Keep the existing Supabase project, login, and function secrets.
+After review, apply the new SQL migration first, deploy the updated `generate` function second, then publish the frontend. Merging into `main` automatically starts the Pages workflow. The new frontend cannot load without the `202612240001_memory.sql` migration, so do not merge before it is applied. The migration adds memories, chat import, starring, and chat and file deletion under the existing ownership and membership rules. It deletes no data. The updated function still accepts requests from the older frontend. Keep the existing Supabase project, login, and function secrets.
 
 ## 3. Specify the login now or later
 
@@ -83,7 +101,7 @@ Use a standalone GitHub repository called **Claude-User** on a plan that support
 
 1. In repository **Settings → Pages**, set **Source** to **GitHub Actions**.
 2. In **Settings → Secrets and variables → Actions → Variables**, add **VITE_SUPABASE_URL** and **VITE_SUPABASE_PUBLISHABLE_KEY**. Use only the public project key here; Vite includes both values in the downloadable JavaScript.
-3. Push this repository to the main branch or run **Publish Folio to GitHub Pages** from Actions. The workflow tests and builds the frontend and deploys only dist/. The successful deployment shows the actual site URL, usually https://OWNER.github.io/Claude-User/.
+3. Push this repository to the main branch or run **Publish Claude JBakouny Portal to GitHub Pages** from Actions. The workflow tests and builds the frontend and deploys only dist/. The successful deployment shows the actual site URL, usually https://OWNER.github.io/Claude-User/.
 Until you supply the two public configuration values, Pages displays a setup screen with sign-in disabled. After changing the variables, run the Pages workflow again.
 
 4. Sign in as the allowed user, create a project, upload a short source, set instructions and generate a draft. Confirm that the draft survives signing out and back in and the request appears under the correct Anthropic workspace. An authenticated non-member should be denied. Browser requests go to Supabase; an Anthropic key must never appear in browser storage, network requests or the generated dist/.

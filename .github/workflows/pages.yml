@@ -1,4 +1,4 @@
-name: Publish Folio to GitHub Pages
+name: Publish Claude JBakouny Portal to GitHub Pages
 on:
   push:
     branches: [main]

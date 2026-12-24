@@ -1,7 +1,7 @@
 {
   "name": "folio-workroom",
   "version": "1.0.0",
-  "description": "Private project and document workspace for the Claude API",
+  "description": "Claude JBakouny Portal: private chat, project and memory workspace for the Claude API",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "vite build --base=./",
