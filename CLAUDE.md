@@ -10,9 +10,11 @@ The portal is a static Vite site with a Supabase backend. There is no other serv
 | --- | --- | --- |
 | Frontend | index.html, src/app.js, src/style.css | Plain JavaScript, no framework. Sign-in, sidebar, home, project and chat views, memory and import dialogs. `#editor[data-view]` (home, project or thread) decides which parts show. Sessions live in memory, so a refresh signs the user out. |
 | Exports | src/formats.mjs, src/downloads.mjs, src/office.mjs | Run in the browser on a saved reply. No extra Claude request. |
+| Footnotes | src/footnotes.mjs | Parses Markdown with `[^1]` footnotes for the page and for Word. Use it instead of calling marked directly. |
+| Pictures | src/images.mjs | Resizes a picture to at most 1,568 pixels in the browser before sending. Redrawing also drops photo metadata. |
 | Import | src/import.mjs | Turns a claude.ai export into projects, chats and memories in the browser. |
 | Backend | supabase/functions/generate | index.ts checks origin, user, membership and input, records the turn and calls the Messages API. context.mjs builds the request bodies, limits history and reads the reply stream. |
-| Database | supabase/migrations | workroom_members, projects, documents, chats, turns and memories, all under row-level security. |
+| Database | supabase/migrations | workroom_members, projects, documents, chats, turns, turn_images and memories, all under row-level security. |
 
 Rules that are easy to break:
 
@@ -21,10 +23,13 @@ Rules that are easy to break:
 - The function sends up to ten earlier exchanges within 60,000 characters, plus project and document instructions and one memory where they apply.
 - There is one memory per project and one for personal chats (project_id is null). A project never sees another memory. Only the "Update from work" button rewrites memory with Claude, because each update is a paid request. Do not make it automatic without the owner's approval.
 - With `stream: true` the function answers in newline-delimited JSON (`text`, `done`, `error`). It keeps reading if the browser leaves, so the reply is still saved. Without it, the function returns plain JSON as the older frontend expects.
+- Pictures: up to four per message, stored in turn_images. Members can read their own, only the function writes them, and they are deleted with their turn. The four newest pictures from the history sent are included again, which costs input tokens.
+- Web search is off until the user turns it on for a chat, because Anthropic bills each search ($10 per 1,000 in December 2026) plus the text it reads. The tool version `web_search_20250305` is deliberate: it works with every model, and `max_uses` covers the whole reply even after a pause. `converse` continues a `pause_turn` up to three times and writes the cited pages as `[^web-1]` footnotes. Anthropic requires these sources to stay visible.
+- Footnote notes are the only place in a reply where links are created, and only from addresses visible in the text.
 - The format instructions in src/formats.mjs are stored inside the prompt, and readPrompt recognizes them by exact prefix. If you change the wording, keep the old version recognized, as `earlier` does for the Folio wording.
 - Uploaded sources sit in documents.source: extracted text, or base64 for a PDF. Supabase Storage is not used.
-- Release in this order: migration, function, then merge to main. The frontend from December 24, 2026 needs 202612240001_memory.sql.
-- The live database has no Supabase CLI migration history. All three migrations up to 202612240001_memory.sql are applied there (the last on December 24, 2026, through the Management API). Do not run `supabase db push` against it: it would try to apply them again. Compare the live schema first, then apply only the new file in one transaction.
+- Release in this order: migration, function, then merge to main. The frontend from December 24, 2026 needs 202612240001_memory.sql. Footnotes, pictures and web search need 202612240002_turn_images.sql first.
+- The live database has no Supabase CLI migration history. All four migrations up to 202612240002_turn_images.sql are applied there (the last two on December 24, 2026, through the Management API). Do not run `supabase db push` against it: it would try to apply them again. Compare the live schema first, then apply only the new file in one transaction.
 - The repository is public. Keep real project content, memories and exports out of it, including test fixtures.
 - Never edit a migration that has been applied. Add a new one.
 
@@ -66,6 +71,7 @@ A match for `sb_secret_` in the bundle is a prefix check inside supabase-js. Tre
 
 - Preserve email/password sign-in, membership, row-level security, project ownership, and existing chat and document history.
 - Test memory scope (personal, project, turned off), import run twice, streaming, and a browser that closes mid-reply.
+- Test footnotes on the page, in print and in Word (Arabic and repeated markers), pictures (large, unreadable, more than four, a failed reply) and web search (a paused turn, sources as footnotes).
 - Test personal chats without a source, project instructions, selection of a single document and reopening a saved chat. Test deletion only with disposable data.
 - The composer and conversation views live in src/app.js. The output modes are in src/formats.mjs, browser actions in src/downloads.mjs and Office packaging in src/office.mjs. Use saved or synthetic replies to test export. Verify Word headings, Arabic, lists, Excel cells, print isolation, plain text and Markdown.
 - The backend is supabase/functions/generate. Keep model access server-side. Never place service credentials in a browser bundle, a Git commit, a prompt or a log.

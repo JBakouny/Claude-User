@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMemoryRequest, buildRequest, readStream, recentHistory } from "../supabase/functions/generate/context.mjs";
+import { buildMemoryRequest, buildRequest, converse, recentHistory, validImages } from "../supabase/functions/generate/context.mjs";
 test("only selected source, instructions and supplied turns go into Messages", () => {
   const payload = buildRequest(
     { instructions: "Formal", owner_id: "private-owner" },
@@ -75,16 +75,62 @@ test("memory requests stay within budget and prefer recent conversations", () =>
   assert.match(text, /turn0\./);
   assert.doesNotMatch(text, /turn59\./);
 });
+const event = (e) => "event: x\ndata: " + JSON.stringify(e) + "\n\n";
+const block = (index, start, ...deltas) =>
+  event({ type: "content_block_start", index, content_block: start }) +
+  deltas.map((delta) => event({ type: "content_block_delta", index, delta })).join("") +
+  event({ type: "content_block_stop", index });
+const text = (index, words, ...citations) =>
+  block(index, { type: "text", text: "" }, ...citations.map((citation) => ({ type: "citations_delta", citation })),
+    ...words.map((t) => ({ type: "text_delta", text: t })));
+const end = (stop_reason) => event({ type: "message_delta", delta: { stop_reason } }) + event({ type: "message_stop" });
+const upstream = (stream) => ({ body: (async function* () { for (const byte of new TextEncoder().encode(stream)) yield Uint8Array.of(byte); })() });
+const web = (url, title) => ({ type: "web_search_result_location", url, title, encrypted_index: "x", cited_text: "…" });
+
 test("reply streams survive split chunks and report incomplete replies", async () => {
-  const event = (e) => "event: x\ndata: " + JSON.stringify(e) + "\n\n";
-  const full = event({ type: "content_block_start", content_block: { type: "text" } }) +
-    event({ type: "content_block_delta", delta: { type: "text_delta", text: "مرحبا" } }) +
-    event({ type: "content_block_delta", delta: { type: "text_delta", text: " é" } }) +
-    event({ type: "message_delta", delta: { stop_reason: "max_tokens" } }) + event({ type: "message_stop" });
-  const chunks = async function* (text) { for (const byte of new TextEncoder().encode(text)) yield Uint8Array.of(byte); };
+  const full = text(0, ["مرحبا", " é"]) + end("max_tokens");
   const seen = [];
-  assert.deepEqual(await readStream(chunks(full), (t) => seen.push(t)), { output: "مرحبا é", stop: "max_tokens" });
+  assert.deepEqual(await converse({ messages: [] }, async () => upstream(full), { onText: (t) => seen.push(t) }), { output: "مرحبا é", stop: "max_tokens" });
   assert.deepEqual(seen, ["مرحبا", " é"]);
-  await assert.rejects(readStream(chunks(full.slice(0, -40)), () => {}), /Claude stopped/);
-  await assert.rejects(readStream(chunks(event({ type: "error", error: {} })), () => {}), /Claude stopped/);
+  await assert.rejects(converse({ messages: [] }, async () => upstream(full.slice(0, -40))), /Claude stopped/);
+  await assert.rejects(converse({ messages: [] }, async () => upstream(event({ type: "error", error: {} }))), /Claude stopped/);
+});
+test("web replies keep sentences whole, cite sources once and continue after a pause", async () => {
+  const search = (index, query) =>
+    block(index, { type: "server_tool_use", id: "s" + index, name: "web_search", input: {} }, { type: "input_json_delta", partial_json: '{"query":' }, { type: "input_json_delta", partial_json: JSON.stringify(query) + "}" });
+  const a = web("https://a.example/x_(y)", "A *star* [title]\nnext"), b = web("https://b.example/?q=1&r=2", null);
+  const rounds = [
+    block(0, { type: "thinking", thinking: "", signature: "" }, { type: "signature_delta", signature: "sig" }) + text(1, ["Let me look."]) + search(2, "عماد") + end("pause_turn"),
+    block(0, { type: "web_search_tool_result", tool_use_id: "s2", content: [] }) + text(1, ["It is "]) + text(2, ["true "], a, a, b) + text(3, ["and"]) + text(4, [" old"], a, web("javascript:alert(1)", "bad")) + text(5, ["."]) + end("end_turn"),
+  ];
+  const asked = [], searches = [];
+  let streamed = "";
+  const { output, stop } = await converse({ model: "m", messages: [{ role: "user", content: "?" }] }, async (r) => { asked.push(structuredClone(r)); return upstream(rounds.shift()); },
+    { onText: (t) => (streamed += t), onSearch: (q) => searches.push(q) });
+  assert.equal(output, "Let me look.\n\nIt is true[^web-1][^web-2] and old[^web-1].\n\n[^web-1]: A \\*star\\* \\[title\\] next. <https://a.example/x_(y)>\n[^web-2]: b.example. <https://b.example/?q=1&r=2>");
+  assert.equal(streamed, output);
+  assert.equal(stop, "end_turn");
+  assert.deepEqual(searches, ["عماد"]);
+  assert.deepEqual(asked[1].messages[1], { role: "assistant", content: [
+    { type: "thinking", thinking: "", signature: "sig" }, { type: "text", text: "Let me look." },
+    { type: "server_tool_use", id: "s2", name: "web_search", input: { query: "عماد" } }] });
+  let calls = 0;
+  const endless = await converse({ messages: [] }, async () => (calls++, upstream(text(0, ["."]) + end("pause_turn"))));
+  assert.deepEqual([calls, endless.stop], [4, "pause_turn"]);
+});
+test("web search is only offered on request, with a limit", () => {
+  assert.equal(buildRequest(null, null, [], "Hi", "m").tools, undefined);
+  const on = buildRequest(null, null, [{ prompt: "p", output: "x[^web-1]\n\n[^web-1]: T" }], "Hi", "m", "", { webSearch: true });
+  assert.deepEqual(on.tools, [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }]);
+  assert.equal(on.messages[1].content, "x[^source-1]\n\n[^source-1]: T");
+});
+test("pictures go before their own message and are validated", () => {
+  const picture = { media_type: "image/png", data: "YQ==" };
+  const { messages } = buildRequest(null, { kind: "text", source: "S" }, [{ prompt: "old", output: "o", images: [picture] }], "new", "m", "", { images: [picture, picture] });
+  assert.deepEqual(messages[0].content.map((c) => c.type), ["text", "image", "text"]);
+  assert.deepEqual(messages[2].content.map((c) => c.type), ["image", "image", "text"]);
+  assert.deepEqual(messages[2].content[0].source, { type: "base64", ...picture });
+  assert.ok(validImages([]) && validImages([picture]));
+  for (const bad of [null, {}, Array(5).fill(picture), [{ ...picture, media_type: "image/svg+xml" }], [{ ...picture, data: "a b" }], [{ ...picture, data: "A".repeat(2000001) }], [null]])
+    assert.ok(!validImages(bad));
 });

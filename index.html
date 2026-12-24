@@ -89,10 +89,18 @@
         </details>
         <section id="history" aria-label="Conversation"></section>
         <form id="compose">
+          <div id="pictures" hidden></div>
           <label for="prompt" class="sr">Message Claude</label>
           <textarea id="prompt" maxlength="8000" required dir="auto" rows="1" placeholder="How can I help you today?"></textarea>
           <div class="composer-actions">
             <button type="button" class="icon" id="attach" aria-label="Add a file to this project">+</button>
+            <button type="button" class="icon" id="addPicture" aria-label="Add pictures" title="Add pictures">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" /><circle cx="7" cy="8" r="1.4" /><path d="m3 14.5 4-3.5 3 2.5 3.5-4 4 4" /></svg>
+            </button>
+            <button type="button" class="icon" id="web" aria-label="Web search" aria-pressed="false" title="Web search: Claude can look things up. Each search costs extra.">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c5 4.5 5 10.5 0 15M10 2.5c-5 4.5-5 10.5 0 15" /></svg>
+            </button>
+            <input type="file" id="pictureFiles" accept="image/*" multiple hidden aria-label="Pictures" />
             <span id="contextLabel" dir="auto"></span>
             <select id="format" aria-label="Output format">
               <option value="chat">Chat reply</option>
@@ -103,6 +111,7 @@
             <button class="primary" id="send" aria-label="Send message">↑</button>
           </div>
           <p id="formatHint" hidden></p>
+          <p id="webHint" hidden>Web search is on. Claude decides when to search, up to 5 times per reply. Each search costs about 1 cent, plus the text it reads.</p>
         </form>
         <p id="caution" class="fine">Claude can make mistakes. Please double-check responses.</p>
         <section id="projectBody">
@@ -188,6 +197,7 @@
         </div>
       </form>
     </dialog>
+    <dialog id="viewer" aria-label="Picture"><button class="icon" id="closeViewer" aria-label="Close picture">×</button><img alt="" /></dialog>
     <output id="notice" role="status"></output>
     <script type="module" src="./src/app.js"></script>
   </body>

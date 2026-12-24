@@ -32,8 +32,19 @@ test("memories, imported chats and new permissions stay with their owner", async
     await assert.rejects(all("insert into turns(id,owner_id,chat_id,prompt,status) values (gen_random_uuid(),$1,$2,'q','complete')", [alice, chat]));
     await all("update chats set title='Renamed',starred=true where id=$1", [chat]);
     await assert.rejects(all("update chats set project_id=null where id=$1", [chat]));
+    const [{ id: turn }] = await all("select id from turns limit 1");
+    const picture = "insert into turn_images(owner_id,turn_id,position,media_type,data) values ($1,$2,$3,'image/png','YQ==')";
+    await assert.rejects(all(picture, [alice, turn, 1]), /permission denied/);
+    await db.exec("reset role; set role service_role;");
+    await all(picture, [alice, turn, 1]);
+    await assert.rejects(all(picture, [bob, turn, 2]), /foreign key/);
+    await assert.rejects(all(picture, [alice, turn, 5]), /check constraint/);
+    await asUser(alice);
+    assert.equal((await all("select data from turn_images")).length, 1);
+    await assert.rejects(all("delete from turn_images"), /permission denied/);
 
     await asUser(bob);
+    assert.equal((await all("select * from turn_images")).length, 0);
     assert.equal((await all("select * from memories")).length, 0);
     assert.equal((await all("update memories set content='x' returning id")).length, 0);
     assert.equal((await all("update chats set title='x' returning id")).length, 0);
@@ -51,6 +62,8 @@ test("memories, imported chats and new permissions stay with their owner", async
     await all("delete from projects where id=$1", [project]);
     assert.deepEqual((await all("select content from memories")).map((m) => m.content), ["personal note"]);
     assert.equal((await all("select * from turns")).length, 0);
+    await db.exec("reset role");
+    assert.equal((await all("select * from turn_images")).length, 0, "pictures go with their chat");
   } finally {
     await db.close();
   }
