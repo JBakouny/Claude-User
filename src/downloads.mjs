@@ -41,7 +41,7 @@ function printReply(answer, title) {
 export function replyActions(answer, markdown, title, format, tell) {
   const bar = document.createElement("div");
   bar.className = "actions exports";
-  const stem = fileStem(answer.querySelector("h1,h2")?.textContent.trim() || title || "Folio");
+  const stem = fileStem(answer.querySelector("h1,h2")?.textContent.trim() || title || "Portal document");
   function button(label, fn, primary = false) {
     const b = document.createElement("button");
     b.type = "button";

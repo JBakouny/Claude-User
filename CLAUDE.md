@@ -1,25 +1,30 @@
-# Folio development guide
+# Claude JBakouny Portal development guide
 
-Folio is the Claude-User app. Read README.md, package.json and .github/workflows/pages.yml before changing the project. Check git status first and preserve local work. Use a review branch. A push to main publishes the frontend automatically.
+Claude JBakouny Portal is the Claude-User app, called Folio until December 2026. The repository, site address, npm package and local Supabase project ID keep their old names. Read README.md, package.json and .github/workflows/pages.yml before changing the project. Check git status first and preserve local work. Use a review branch. A push to main publishes the frontend automatically.
 
 ## Architecture
 
-Folio is a static Vite site with a Supabase backend. There is no other server.
+The portal is a static Vite site with a Supabase backend. There is no other server.
 
 | Part | Where | Role |
 | --- | --- | --- |
-| Frontend | index.html, src/app.js, src/style.css | Plain JavaScript, no framework. Sign-in, projects, documents, chats and the composer. Sessions live in memory, so a refresh signs the user out. |
+| Frontend | index.html, src/app.js, src/style.css | Plain JavaScript, no framework. Sign-in, sidebar, home, project and chat views, memory and import dialogs. `#editor[data-view]` (home, project or thread) decides which parts show. Sessions live in memory, so a refresh signs the user out. |
 | Exports | src/formats.mjs, src/downloads.mjs, src/office.mjs | Run in the browser on a saved reply. No extra Claude request. |
-| Backend | supabase/functions/generate | index.ts checks origin, user, membership and input, records the turn and calls the Messages API. context.mjs builds the request body. |
-| Database | supabase/migrations | workroom_members, projects, documents, chats and turns, all under row-level security. |
+| Import | src/import.mjs | Turns a claude.ai export into projects, chats and memories in the browser. |
+| Backend | supabase/functions/generate | index.ts checks origin, user, membership and input, records the turn and calls the Messages API. context.mjs builds the request bodies, limits history and reads the reply stream. |
+| Database | supabase/migrations | workroom_members, projects, documents, chats, turns and memories, all under row-level security. |
 
 Rules that are easy to break:
 
-- A turn belongs to exactly one chat or one document. Clients can read turns but only the function writes them, using the service role.
+- A turn belongs to exactly one chat or one document. Clients can read turns but not write them. The function writes them with the service role, and the import_chat database function adds imported ones for the signed-in member.
 - Each user can have one pending turn (the single_generation index). One left pending for over five minutes is marked failed on the next request.
-- The function sends at most three earlier successful or truncated exchanges, plus project and document instructions where they apply.
-- The format instructions in src/formats.mjs are stored inside the prompt, and readPrompt recognizes them by exact prefix. If you change the wording, old replies lose their saved format and show the raw instructions.
+- The function sends up to ten earlier exchanges within 60,000 characters, plus project and document instructions and one memory where they apply.
+- There is one memory per project and one for personal chats (project_id is null). A project never sees another memory. Only the "Update from work" button rewrites memory with Claude, because each update is a paid request. Do not make it automatic without the owner's approval.
+- With `stream: true` the function answers in newline-delimited JSON (`text`, `done`, `error`). It keeps reading if the browser leaves, so the reply is still saved. Without it, the function returns plain JSON as the older frontend expects.
+- The format instructions in src/formats.mjs are stored inside the prompt, and readPrompt recognizes them by exact prefix. If you change the wording, keep the old version recognized, as `earlier` does for the Folio wording.
 - Uploaded sources sit in documents.source: extracted text, or base64 for a PDF. Supabase Storage is not used.
+- Release in this order: migration, function, then merge to main. The frontend from December 24, 2026 needs 202612240001_memory.sql.
+- The repository is public. Keep real project content, memories and exports out of it, including test fixtures.
 - Never edit a migration that has been applied. Add a new one.
 
 Production is https://jbakouny.github.io/Claude-User/ with Supabase project odgddxygwbyzghgwbuwl (organization Claude, project Claude-User). Keep that project. Public sign-ups are disabled there.
@@ -39,7 +44,7 @@ These steps were run in a cloud container in December 2026 with Node 24.24.0, Su
 1. Tools. The container defaults to Node 22. Run `export PATH=/opt/node24/bin:$PATH`, then `npm i -g supabase@3.8.0 deno@2.9.10` and `npm ci`.
 2. Docker. If `docker info` fails, start `dockerd` in the background. If it reports a stale /var/run/docker.pid and no dockerd is running, remove that file first.
 3. Images. Layers from the default registry come from a CloudFront host that the network policy blocks. Run `export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io` before any supabase command.
-4. Start the parts Folio uses: `supabase start -x vector,logflare,imgproxy,realtime,storage-api,mailpit,supavisor`. If it reports that the database is not ready, run `supabase stop` and start again. Local data is kept.
+4. Start the parts the portal uses: `supabase start -x vector,logflare,imgproxy,realtime,storage-api,mailpit,supavisor`. If it reports that the database is not ready, run `supabase stop` and start again. Local data is kept.
 5. Write .env.local from `supabase status -o json` (API_URL and PUBLISHABLE_KEY). That output also contains the local secret keys, so send it to a file outside the repository instead of the screen.
 6. Create supabase/functions/.env.local (ignored by Git) with `SITE_ORIGIN=http://localhost:5173`, `DENO_TLS_CA_STORE=system` and `SSL_CERT_FILE=/root/.cache/deno/sandbox-ca.crt`. Copy the proxy certificate into the function container: `docker cp /root/.ccr/ca-bundle.crt supabase_edge_runtime_folio-workroom:/root/.cache/deno/sandbox-ca.crt`. Without it the function fails with BOOT_ERROR because it cannot download its npm import. DENO_CERT alone does not work.
 7. Run `supabase functions serve generate --env-file supabase/functions/.env.local` and `npm run dev -- --port 5173 --strictPort` in the background. The app is at http://localhost:5173/. SITE_ORIGIN must match that origin exactly, so 127.0.0.1 is refused.
@@ -59,6 +64,7 @@ A match for `sb_secret_` in the bundle is a prefix check inside supabase-js. Tre
 ## What to test
 
 - Preserve email/password sign-in, membership, row-level security, project ownership, and existing chat and document history.
+- Test memory scope (personal, project, turned off), import run twice, streaming, and a browser that closes mid-reply.
 - Test personal chats without a source, project instructions, selection of a single document and reopening a saved chat. Test deletion only with disposable data.
 - The composer and conversation views live in src/app.js. The output modes are in src/formats.mjs, browser actions in src/downloads.mjs and Office packaging in src/office.mjs. Use saved or synthetic replies to test export. Verify Word headings, Arabic, lists, Excel cells, print isolation, plain text and Markdown.
 - The backend is supabase/functions/generate. Keep model access server-side. Never place service credentials in a browser bundle, a Git commit, a prompt or a log.
