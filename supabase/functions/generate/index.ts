@@ -2,16 +2,19 @@ import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import {
   buildMemoryRequest,
   buildRequest,
+  converse,
+  historyImages,
   memoryLimit,
-  readStream,
   recentHistory,
+  validImages,
 } from "./context.mjs";
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const secret = (name: string) => Deno.env.get(name) || "";
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const configured = () => secret("ANTHROPIC_API_KEY") && secret("CLAUDE_MODEL");
 const staleBefore = () => new Date(Date.now() - 300000).toISOString();
-async function askClaude(body: unknown) {
+const replyTime = () => AbortSignal.timeout(125000);
+async function askClaude(body: any, signal = replyTime()) {
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -20,13 +23,15 @@ async function askClaude(body: unknown) {
       "content-type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(125000),
+    signal,
   });
   if (!upstream.ok)
     throw Error(
       upstream.status === 429
         ? "Claude usage or rate limit reached."
-        : "Claude declined the request. Check the model and workspace balance.",
+        : body.tools && upstream.status === 400
+          ? "Claude declined the request. Try without web search, or check that it is allowed in the Claude Console."
+          : "Claude declined the request. Check the model and workspace balance.",
     );
   return upstream;
 }
@@ -182,7 +187,8 @@ Deno.serve(async (req) => {
     !uuid.test(input.document_id ?? input.chat_id) ||
     typeof input.prompt !== "string" ||
     !input.prompt.trim() ||
-    input.prompt.length > 8000
+    input.prompt.length > 8000 ||
+    !validImages(input.images ?? [])
   )
     return reply(400, { error: "Invalid conversation or message." });
   const isDocument = input.document_id != null;
@@ -228,33 +234,61 @@ Deno.serve(async (req) => {
       .eq("status", "pending")
       .throwOnError();
   try {
+    const images: { media_type: string; data: string }[] = input.images ?? [];
+    if (images.length)
+      await admin
+        .from("turn_images")
+        .insert(
+          images.map(({ media_type, data }, i) => ({
+            owner_id: user.id,
+            turn_id: input.id,
+            position: i + 1,
+            media_type,
+            data,
+          })),
+        )
+        .throwOnError();
     const { data: previous } = await userDb
       .from("turns")
-      .select("prompt,output")
+      .select("id,prompt,output")
       .eq(parentColumn, parentId)
       .in("status", ["complete", "truncated"])
       .order("created_at", { ascending: false })
       .limit(10)
       .throwOnError();
+    const history = recentHistory(previous || []);
+    // The newest pictures go along again, so that follow-up questions can refer to them.
+    const { data: earlier } = await userDb
+      .from("turn_images")
+      .select("turn_id,media_type,data")
+      .in("turn_id", history.map((t: any) => t.id))
+      .order("created_at", { ascending: false })
+      .order("position")
+      .limit(historyImages)
+      .throwOnError();
+    for (const turn of history as any[])
+      turn.images = earlier!.filter((i) => i.turn_id === turn.id);
     // A missing memory never blocks a reply.
     const { data: memory } = await memoryRow(parent.project_id);
     const body = buildRequest(
       parent.projects,
       isDocument ? parent : null,
-      recentHistory(previous || []),
+      history,
       input.prompt,
       secret("CLAUDE_MODEL"),
       memory?.enabled ? memory.content : "",
+      { images, webSearch: input.web_search === true },
     );
+    const signal = replyTime();
+    const ask = (request: unknown) => askClaude(request, signal);
     const save = ({ output, stop }: { output: string; stop: string }) => {
       if (!output) throw Error("Claude returned no text.");
       return finish({
         output,
-        status: stop === "max_tokens" ? "truncated" : "complete",
+        status: ["max_tokens", "pause_turn"].includes(stop) ? "truncated" : "complete",
       });
     };
     if (input.stream === true) {
-      const upstream = await askClaude({ ...body, stream: true });
       const encoder = new TextEncoder();
       const { readable, writable } = new TransformStream();
       const writer = writable.getWriter();
@@ -264,7 +298,12 @@ Deno.serve(async (req) => {
       };
       const work = (async () => {
         try {
-          await save(await readStream(upstream.body, (text: string) => send({ text })));
+          await save(
+            await converse(body, ask, {
+              onText: (text: string) => send({ text }),
+              onSearch: (search: string) => send({ search }),
+            }),
+          );
           send({ done: true });
         } catch (e) {
           await finish({ status: "failed" }).catch(() => {});
@@ -279,7 +318,7 @@ Deno.serve(async (req) => {
         headers: { ...headers, "Content-Type": "application/x-ndjson" },
       });
     }
-    await save(await readReply(await askClaude(body)));
+    await save(await converse(body, ask));
     return reply(200, { id: input.id });
   } catch (e) {
     await finish({ status: "failed" }).catch(() => {});

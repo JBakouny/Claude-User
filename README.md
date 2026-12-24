@@ -6,6 +6,8 @@ A private chat workspace for one invited collaborator, laid out like the Claude 
 
 - **Chats.** Type on the home screen to start a chat. Replies appear as they are written. Enter sends and Shift+Enter adds a line. On a phone, use the arrow button. Star, rename or delete a chat from its ⋯ menu.
 - **Projects.** A project page holds its chats, memory, instructions and files. Every chat in the project uses its instructions and memory.
+- **Pictures.** Add up to four per message with the picture button, or paste or drop them into the message box. They are resized in the browser and saved with the chat. The four newest are sent again with follow-up questions.
+- **Web search.** Turn on the globe button to let Claude search, up to five times per reply. It stays on until you turn it off or leave the chat. Sources appear as footnotes. Anthropic charges for each search ($10 per 1,000 in December 2026) on top of the text Claude reads.
 - **Files.** Add PDF, DOCX, Markdown or plain text, or paste text. Each file has its own conversation and instructions.
 - **Search.** The sidebar search filters projects and chats by name.
 
@@ -30,6 +32,7 @@ Anthropic does not document the export format. The importer recognizes records b
 
 Select **Word document**, **Excel workbook** or **PDF / print** beside the message box. Describe the file you want, choose **Create**, then use the download or print button below the reply. Choose **Chat reply** for a normal conversation. The format choice stays active until you change it or switch conversations. Document modes add formatting instructions to the stored prompt and count towards its 8,000-character limit.
 
+- **Footnotes** written by Claude become real Word footnotes that renumber themselves. In print and PDF they are listed at the end of the reply. Excel leaves them out.
 - **Download Word** creates an editable A4 DOCX with headings, lists, tables, code and text emphasis. This creates a fresh document from the reply. It does not preserve an uploaded file's original layout or embed external images.
 - **Download Excel** appears for Markdown tables. Each table becomes a worksheet with a frozen header and filters. Surrounding prose is omitted. Formula-like strings remain text.
 - **Print / Save PDF** opens the browser print dialog for the selected reply. Select the PDF destination if supported by your browser.
@@ -43,7 +46,7 @@ The app renders headings, lists, tables and code. DOCX imports extract plain tex
 
 ## Privacy boundary
 
-The only Anthropic endpoint in the code is `POST https://api.anthropic.com/v1/messages`. The function sends the current message and up to ten recent exchanges from the same conversation, within about 60,000 characters. A project chat also includes its project instructions and memory. A document conversation additionally includes the selected source and its document instructions. A personal chat includes the personal memory and no project or document content. **Update from work** sends the recent conversations and text files of one project, or the recent personal chats. Other projects, Supabase login email and password, and other documents are outside that payload. Anything you put into those inputs is shared with Anthropic for processing. Replies and sources are stored in your Supabase database. Project administrators can administer that database.
+The only Anthropic endpoint in the code is `POST https://api.anthropic.com/v1/messages`. The function sends the current message and up to ten recent exchanges from the same conversation, within about 60,000 characters. A project chat also includes its project instructions and memory. A document conversation additionally includes the selected source and its document instructions. A personal chat includes the personal memory and no project or document content. **Update from work** sends the recent conversations and text files of one project, or the recent personal chats. Other projects, Supabase login email and password, and other documents are outside that payload. Anything you put into those inputs is shared with Anthropic for processing. Replies and sources are stored in your Supabase database. Project administrators can administer that database. Pictures from the current message and the four newest from those exchanges go along. With web search on, Claude also sends search queries based on the conversation to Anthropic's search tool.
 
 There is no Claude.ai sign-in, personal-account connector, browser-session access, admin API, or upstream tool execution. Use a new standard inference key from a dedicated Claude Console workspace. Keep personal data out of this workspace. The app owner supplies the key only to Supabase. Users see their own rows through Postgres row-level security. The service-role key is used only inside the function for generation bookkeeping after the caller is verified. Signing in alone does not grant membership. Browser sessions use memory and refreshing requires a new sign-in.
 

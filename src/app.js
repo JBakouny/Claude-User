@@ -1,9 +1,10 @@
 import "./style.css";
 import { createClient } from "@supabase/supabase-js";
-import { marked } from "marked";
 import purify from "dompurify";
 import { formatPrompt, readPrompt } from "./formats.mjs";
 import { replyActions } from "./downloads.mjs";
+import { toHtml } from "./footnotes.mjs";
+import { imageUrl, maxImages, prepareImage } from "./images.mjs";
 
 const $ = (id) => document.getElementById(id);
 const url = import.meta.env.VITE_SUPABASE_URL,
@@ -25,6 +26,7 @@ let projects = [],
   editing, // what the shared dialog is doing
   removing, // { name, run } awaiting confirmation
   found, // parsed Claude export
+  pictures = [], // pictures waiting in the composer
   busy = false;
 const narrow = matchMedia("(max-width: 760px)");
 
@@ -97,6 +99,8 @@ function resetComposer() {
   $("prompt").value = "";
   $("format").value = "chat";
   syncFormat();
+  setWeb(false);
+  setPictures([]);
 }
 function link(title, current, open) {
   const b = node("button", title);
@@ -207,32 +211,98 @@ async function openThread() {
 }
 
 /* Conversation */
-const tags = "p b strong i em code pre ul li ol table thead tbody tr td th blockquote hr br h1 h2 h3 h4 h5 h6 del".split(" ");
-function renderAnswer(out, markdown) {
-  out.innerHTML = purify.sanitize(marked.parse(markdown), { ALLOWED_TAGS: tags, ALLOWED_ATTR: [] });
+const tags = "p b strong i em code pre ul li ol table thead tbody tr td th blockquote hr br h1 h2 h3 h4 h5 h6 del sup".split(" ");
+const clean = (html) => purify.sanitize(html, { ALLOWED_TAGS: tags, ALLOWED_ATTR: ["data-note"], ALLOW_DATA_ATTR: false });
+// Only footnotes get links, and only from addresses that are visible as text.
+function linkAddresses(el) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT),
+    texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const text of texts) {
+    const parts = text.data.split(/(https?:\/\/[^\s<>"]+)/);
+    if (parts.length < 2) continue;
+    text.replaceWith(
+      ...parts.flatMap((part, i) => {
+        if (i % 2 === 0) return part;
+        const address = part.replace(part.includes("(") ? /[.,;:!?]+$/ : /[.,;:!?)]+$/, "");
+        const a = Object.assign(node("a", address), { href: address, target: "_blank", rel: "noopener noreferrer" });
+        return [a, part.slice(address.length)];
+      }),
+    );
+  }
+}
+function renderAnswer(out, markdown, live = false) {
+  const { html, notes } = toHtml(markdown, live);
+  out.innerHTML = clean(html);
+  if (notes.length) {
+    const list = node("ol", "", "notes");
+    for (const note of notes) {
+      const item = node("li", "");
+      item.innerHTML = clean(note);
+      linkAddresses(item);
+      list.append(item);
+    }
+    out.append(list);
+  }
   for (const el of out.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6,td,th,blockquote")) el.dir = "auto";
 }
-function turnView(text) {
+function pictureView(source, label) {
+  const box = node("div", "", "picture"),
+    open = node("button", ""),
+    img = Object.assign(new Image(), { alt: label });
+  if (source) img.src = source;
+  open.type = "button";
+  open.setAttribute("aria-label", "Enlarge " + label.toLowerCase());
+  open.onclick = () => {
+    if (!img.src) return;
+    $("viewer").querySelector("img").src = img.src;
+    $("viewer").showModal();
+  };
+  open.append(img);
+  box.append(open);
+  return { box, img };
+}
+const seen = new Map(); // saved pictures already loaded, by id
+async function loadPictures(waiting) {
+  for (let i = 0; i < waiting.length; i += 4) {
+    const batch = waiting.slice(i, i + 4);
+    const found = await rows(db.from("turn_images").select("id,media_type,data").in("id", batch.map((w) => w.id)));
+    for (const row of found) {
+      seen.set(row.id, imageUrl(row));
+      batch.find((w) => w.id === row.id).img.src = seen.get(row.id);
+    }
+  }
+}
+function turnView(text, sources = []) {
   const article = node("article", ""),
     ask = node("p", text, "ask"),
     out = node("div", "", "answer");
   ask.dir = out.dir = "auto";
+  const views = sources.map((source, i) => pictureView(source, "Picture " + (i + 1)));
+  if (views.length) {
+    const strip = node("div", "", "pictures");
+    strip.append(...views.map((v) => v.box));
+    article.append(strip);
+  }
   article.append(ask, out);
   $("history").append(article);
-  return { article, out };
+  return { article, out, images: views.map((v) => v.img) };
 }
 async function history() {
   const turns = await rows(
     db
       .from("turns")
-      .select("prompt,output,status")
+      .select("prompt,output,status,turn_images(id)")
       .eq(doc ? "document_id" : "chat_id", (doc || chat).id)
-      .order("created_at"),
+      .order("created_at")
+      .order("position", { referencedTable: "turn_images" }),
   );
+  const waiting = [];
   $("history").replaceChildren();
   for (const t of turns) {
     const request = readPrompt(t.prompt);
-    const { article, out } = turnView(request.text);
+    const { article, out, images } = turnView(request.text, t.turn_images.map(({ id }) => seen.get(id)));
+    t.turn_images.forEach(({ id }, i) => seen.has(id) || waiting.push({ id, img: images[i] }));
     if (t.output) {
       renderAnswer(out, t.output);
       if (t.status === "truncated") article.append(node("p", "Output limit reached. Ask Claude to continue.", "fine"));
@@ -250,8 +320,9 @@ async function history() {
         ),
       );
   }
+  loadPictures(waiting).catch(() => tell("Some pictures could not be loaded. Reopen this chat to try again."));
 }
-async function generate(body, onText) {
+async function generate(body, { onText, onSearch } = {}) {
   const { data } = await db.auth.getSession();
   const response = await fetch(url + "/functions/v1/generate", {
     method: "POST",
@@ -282,6 +353,7 @@ async function generate(body, onText) {
       const event = JSON.parse(line);
       if (event.error) throw Error(event.error);
       if (event.text) onText(event.text);
+      if (event.search != null) onSearch(event.search);
       if (event.done) done = true;
     }
   }
@@ -291,7 +363,8 @@ async function send() {
   const request = $("prompt").value.trim();
   if (!request) return;
   const format = $("format").value,
-    prompt = formatPrompt(request, format);
+    prompt = formatPrompt(request, format),
+    images = pictures;
   if (doc && doc.instructions !== $("di").value) throw Error("Save your edited instructions before sending.");
   if (!doc && !chat) {
     chat = await rows(
@@ -306,7 +379,12 @@ async function send() {
     show("thread");
   }
   $("prompt").value = "";
-  const { out } = turnView(request);
+  setPictures([]);
+  const { out } = turnView(request, images.map(imageUrl));
+  const searching = node("p", "", "searching");
+  searching.dir = "auto";
+  searching.hidden = true;
+  out.before(searching);
   out.classList.add("thinking");
   const editor = $("editor");
   editor.scrollTop = editor.scrollHeight;
@@ -316,19 +394,33 @@ async function send() {
     frame = 0;
     // Follow the reply only while the reader is already at the bottom.
     const follow = editor.scrollHeight - editor.scrollTop - editor.clientHeight < 80;
-    renderAnswer(out, text);
+    renderAnswer(out, text, true);
     if (follow) editor.scrollTop = editor.scrollHeight;
   };
   try {
     await generate(
-      { id: crypto.randomUUID(), [doc ? "document_id" : "chat_id"]: (doc || chat).id, prompt, stream: true },
-      (piece) => {
-        text += piece;
-        frame ||= requestAnimationFrame(paint);
+      {
+        id: crypto.randomUUID(),
+        [doc ? "document_id" : "chat_id"]: (doc || chat).id,
+        prompt,
+        images,
+        web_search: $("web").getAttribute("aria-pressed") === "true",
+        stream: true,
+      },
+      {
+        onText: (piece) => {
+          text += piece;
+          frame ||= requestAnimationFrame(paint);
+        },
+        onSearch: (query) => {
+          searching.hidden = false;
+          searching.textContent = "Searching the web: " + query;
+        },
       },
     );
   } catch (e) {
     $("prompt").value = request;
+    setPictures(images);
     await history();
     throw e;
   } finally {
@@ -350,6 +442,60 @@ function syncFormat() {
   $("formatHint").hidden = format === "chat";
 }
 $("format").onchange = syncFormat;
+function setWeb(value) {
+  $("web").setAttribute("aria-pressed", value);
+  $("webHint").hidden = !value;
+}
+$("web").onclick = () => setWeb($("web").getAttribute("aria-pressed") !== "true");
+function setPictures(list) {
+  pictures = list;
+  $("pictures").hidden = !list.length;
+  $("pictures").replaceChildren(
+    ...list.map((picture, i) => {
+      const { box } = pictureView(imageUrl(picture), "Picture " + (i + 1)),
+        remove = node("button", "×", "icon");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Remove picture " + (i + 1));
+      remove.onclick = () => setPictures(pictures.filter((p) => p !== picture));
+      box.append(remove);
+      return box;
+    }),
+  );
+}
+async function addPictures(files) {
+  const room = maxImages - pictures.length,
+    added = [];
+  for (const file of files.slice(0, room)) added.push(await prepareImage(file));
+  setPictures([...pictures, ...added]);
+  if (files.length > room) return "You can send up to " + maxImages + " pictures in one message.";
+}
+const imagesIn = (transfer) => [...(transfer?.files || [])].filter((f) => f.type.startsWith("image/"));
+$("addPicture").onclick = () => $("pictureFiles").click();
+$("pictureFiles").onchange = () => {
+  const files = [...$("pictureFiles").files];
+  $("pictureFiles").value = "";
+  run(() => addPictures(files));
+};
+$("prompt").addEventListener("paste", (e) => {
+  const files = imagesIn(e.clipboardData);
+  // Office programs put a picture next to copied text. Then the text is what was meant.
+  if (!files.length || e.clipboardData.getData("text/plain")) return;
+  e.preventDefault();
+  run(() => addPictures(files)).then(() => $("prompt").focus());
+});
+$("compose").addEventListener("dragover", (e) => {
+  if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+});
+$("compose").addEventListener("drop", (e) => {
+  if (!e.dataTransfer.types.includes("Files")) return;
+  e.preventDefault();
+  const files = imagesIn(e.dataTransfer);
+  run(files.length ? () => addPictures(files) : () => "Drop pictures here. Add other files to a project.");
+});
+$("closeViewer").onclick = () => $("viewer").close();
+$("viewer").onclick = (e) => {
+  if (e.target === $("viewer")) $("viewer").close();
+};
 on("compose", "submit", send, "");
 $("prompt").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;

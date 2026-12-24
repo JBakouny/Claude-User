@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import JSZip from "jszip";
 import { formatPrompt, readPrompt, fileStem } from "../src/formats.mjs";
 import { makeWord, makeWorkbook } from "../src/office.mjs";
+import { toHtml } from "../src/footnotes.mjs";
 
 const sample = [
   "# Class & notes",
@@ -64,4 +65,34 @@ test("untrusted links, control characters and raw HTML cannot introduce active W
   assert.match(doc,/here/);
   assert.doesNotMatch(doc, /example\.org|<script|ignored\(\)|\x01/);
   assert.doesNotMatch(await zip.file("word/_rels/document.xml.rels").async("string"), /External/);
+});
+
+const noted = "نص أوّل[^b] ثم[^a][^b]، و`[^a]` و[^missing].\n\n| ID |\n|---|\n| 7[^a] |\n\n[^a]: *Familiaris Consortio*, 11\n    & more.\n[^b]: يوحنا بولس الثاني، <https://example.org/x_(y)>\n\nAfter.";
+
+test("footnotes are numbered by first use on the page", () => {
+  const { html, notes } = toHtml(noted);
+  assert.match(html, /أوّل<sup data-note="1">1<\/sup> ثم<sup data-note="2">2<\/sup><sup>, <\/sup><sup data-note="1">1<\/sup>/);
+  assert.match(html, /<code>\[\^a\]<\/code>/);
+  assert.match(html, /\[\^missing\]/);
+  assert.match(html, /After\./);
+  assert.doesNotMatch(html, /Familiaris/);
+  assert.match(notes[0], /يوحنا/);
+  assert.equal(notes[1], "<em>Familiaris Consortio</em>, 11 &amp; more.");
+  assert.doesNotMatch(toHtml("Still typing[^1]", true).html, /\^/);
+});
+
+test("Word files get real footnotes, and repeated markers refer to the first one", async () => {
+  const zip = await JSZip.loadAsync(await makeWord(noted));
+  const read = (name) => zip.file(name).async("string");
+  const doc = await read("word/document.xml"), foot = await read("word/footnotes.xml");
+  assert.deepEqual([...doc.matchAll(/<w:footnoteReference w:id="(\d+)"/g)].map((m) => m[1]), ["1", "2"]);
+  assert.equal(doc.match(/NOTEREF _RefNote[12] /g).length, 2);
+  assert.match(foot, /w:id="1"><w:p><w:pPr><w:pStyle w:val="FootnoteText"\/><w:bidi\/>.*يوحنا/);
+  assert.match(foot, /<w:i\/>.*Familiaris Consortio/);
+  assert.match(foot, /example\.org\/x_\(y\)/);
+  assert.match(await read("[Content_Types].xml"), /footnotes\.xml" ContentType="[^"]*footnotes\+xml/);
+  assert.match(await read("word/_rels/document.xml.rels"), /relationships\/footnotes" Target="footnotes\.xml/);
+  assert.equal((await JSZip.loadAsync(await makeWord("No notes"))).file("word/footnotes.xml"), null);
+  const sheet = await (await JSZip.loadAsync(await makeWorkbook(noted))).file("xl/worksheets/sheet1.xml").async("string");
+  assert.match(sheet, /<v>7<\/v>/);
 });

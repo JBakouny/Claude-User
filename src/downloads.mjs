@@ -38,6 +38,18 @@ function printReply(answer, title) {
   finally { clean(); }
 }
 
+// Footnote numbers are drawn by the page, so write them into the text while it is read.
+function plainText(answer) {
+  const marks = [...answer.querySelectorAll("sup[data-note]")],
+    notes = [...answer.querySelectorAll(".notes > li")];
+  marks.forEach((m) => (m.textContent = "[" + m.dataset.note + "]"));
+  notes.forEach((li, i) => li.prepend("[" + (i + 1) + "] "));
+  const text = answer.innerText;
+  marks.forEach((m) => (m.textContent = m.dataset.note));
+  notes.forEach((li) => li.firstChild.remove());
+  return text;
+}
+
 export function replyActions(answer, markdown, title, format, tell) {
   const bar = document.createElement("div");
   bar.className = "actions exports";
@@ -69,7 +81,7 @@ export function replyActions(answer, markdown, title, format, tell) {
   if (hasTable) button("Download Excel", office("xlsx"), format === "excel");
   button("Print / Save PDF", () => printReply(answer, stem), format === "pdf");
   button("Download Markdown", () => download(markdown, stem, "md"));
-  button("Plain text", () => download(answer.innerText, stem, "txt"));
+  button("Plain text", () => download(plainText(answer), stem, "txt"));
   button("Copy", async () => {
     await navigator.clipboard.writeText(markdown);
     tell("Copied.");

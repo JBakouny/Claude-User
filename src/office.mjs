@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { marked } from "marked";
+import { parse } from "./footnotes.mjs";
 
 const schema = "http://schemas.openxmlformats.org/";
 const rel = schema + "officeDocument/2006/relationships";
@@ -43,6 +43,7 @@ function inline(tokens, style = {}) {
   return tokens.flatMap(t => {
     if (t.type === "html") return /^<br\s*\/?>$/i.test(t.raw) ? [{text:"\n"}] : [];
     if (t.type === "br") return [{text:"\n"}];
+    if (t.type === "footnote") return [t.number ? {text:"", note:t} : {...style, text:t.raw}];
     if (t.tokens) return inline(t.tokens, { ...style, [t.type]: true });
     return [{ ...style, code: t.type === "codespan", text: t.text ?? "" }];
   });
@@ -51,7 +52,17 @@ const plain = runs => runs.map(r => r.text).join("");
 const cells = t => [t.header, ...t.rows].map(row => row.map(cell => inline(cell.tokens)));
 const rtl = text => /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text);
 const wordNS = schema + "wordprocessingml/2006/main";
+const mark = '<w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr>';
+// The first marker owns the note. Later ones refer back to it, so Word keeps the numbers in step.
+function noteMark({ number, first }) {
+  const name = "_RefNote" + number;
+  return first
+    ? '<w:bookmarkStart w:id="' + number + '" w:name="' + name + '"/><w:r>' + mark +
+      '<w:footnoteReference w:id="' + number + '"/></w:r><w:bookmarkEnd w:id="' + number + '"/>'
+    : '<w:fldSimple w:instr=" NOTEREF ' + name + ' \\f \\h "><w:r>' + mark + '<w:t>' + number + '</w:t></w:r></w:fldSimple>';
+}
 function run(r, bold) {
+  if (r.note) return noteMark(r.note);
   const props = [
     r.code && '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>',
     (bold || r.strong) && '<w:b/><w:bCs/>',
@@ -62,10 +73,11 @@ function run(r, bold) {
   return '<w:r><w:rPr>' + props + '</w:rPr>' +
     r.text.split(/\r?\n/).map(line => '<w:t xml:space="preserve">' + xml(line) + '</w:t>').join('<w:br/>') + '</w:r>';
 }
-function para(runs, style = "Normal", list = "", bold = false) {
+function para(runs, style = "Normal", list = "", bold = false, before = "") {
   const bidi = rtl(plain(runs)) ? "<w:bidi/>" : "";
   return '<w:p><w:pPr><w:pStyle w:val="' + style + '"/>' + list + bidi +
-    '</w:pPr>' + runs.map(r => run(r, bold)).join("") + '</w:p>';
+    '</w:pPr>' + before + runs.map((r,i) =>
+      (r.note && runs[i-1]?.note ? '<w:r>' + mark + '<w:t xml:space="preserve">, </w:t></w:r>' : '') + run(r, bold)).join("") + '</w:p>';
 }
 const fonts = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Arial"/>';
 const styles = '<w:styles xmlns:w="' + wordNS + '">' +
@@ -76,7 +88,24 @@ const styles = '<w:styles xmlns:w="' + wordNS + '">' +
     '"><w:name w:val="heading ' + (i+1) + '"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>' +
     '<w:pPr><w:keepNext/><w:spacing w:before="200" w:after="130"/><w:outlineLvl w:val="' + i + '"/></w:pPr>' +
     '<w:rPr><w:b/><w:bCs/><w:color w:val="193D40"/><w:sz w:val="' + size +
-    '"/><w:szCs w:val="' + size + '"/></w:rPr></w:style>').join("") + '</w:styles>';
+    '"/><w:szCs w:val="' + size + '"/></w:rPr></w:style>').join("") +
+  '<w:style w:type="paragraph" w:styleId="FootnoteText"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/>' +
+  '<w:pPr><w:spacing w:after="40" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="19"/><w:szCs w:val="20"/></w:rPr></w:style>' +
+  '<w:style w:type="character" w:styleId="FootnoteReference"><w:name w:val="footnote reference"/>' +
+  '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style></w:styles>';
+
+// Word requires the two separator entries before the notes themselves.
+function footnoteParts(notes) {
+  const separator = (id, type, tag) => '<w:footnote w:type="' + type + '" w:id="' + id + '"><w:p><w:r><w:' + tag + '/></w:r></w:p></w:footnote>';
+  const start = '<w:r>' + mark + '<w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>';
+  return [
+    ["footnotes","footnotes.xml",'<w:footnotes xmlns:w="' + wordNS + '">' +
+      separator(-1,"separator","separator") + separator(0,"continuationSeparator","continuationSeparator") +
+      notes.map((note,i) => '<w:footnote w:id="' + (i+1) + '">' + para(inline(note),"FootnoteText","",false,start) + '</w:footnote>').join("") +
+      '</w:footnotes>'],
+    ["settings","settings.xml",'<w:settings xmlns:w="' + wordNS + '"><w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr></w:settings>'],
+  ];
+}
 
 function wordTable(t) {
   const width = Math.floor(9180 / t.header.length);
@@ -123,13 +152,15 @@ export function makeWord(markdown) {
       }
     }).join("");
   }
-  const body = blocks(marked.lexer(markdown));
+  const { tokens, notes } = parse(markdown);
+  const body = blocks(tokens);
   if (!body) throw Error("No document text found. Try plain text or Markdown.");
   const content = '<w:document xmlns:w="' + wordNS + '"><w:body>' + body +
     '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1360" w:bottom="1300" w:left="1360" w:header="650" w:footer="650" w:gutter="0"/></w:sectPr></w:body></w:document>';
   return pack("word","document",content,[
     ["styles","styles.xml",styles],
     ["numbering","numbering.xml",'<w:numbering xmlns:w="' + wordNS + '">' + defs.join("") + nums.join("") + '</w:numbering>'],
+    ...(notes.length ? footnoteParts(notes) : []),
   ]);
 }
 
@@ -167,7 +198,7 @@ function sheet(t) {
 
 export function makeWorkbook(markdown) {
   const tables = [];
-  marked.walkTokens(marked.lexer(markdown), t => { if (t.type === "table") tables.push(t); });
+  parse(markdown).walk(t => { if (t.type === "table") tables.push(t); });
   if (!tables.length) throw Error("Excel needs a Markdown table. Ask Claude to format the data as a table.");
   const content = '<workbook xmlns="' + sheetNS + '" xmlns:r="' + rel + '"><sheets>' +
     tables.map((_,i) => '<sheet name="Table ' + (i+1) + '" sheetId="' + (i+1) + '" r:id="rId' + (i+1) + '"/>').join("") +
