@@ -97,7 +97,7 @@
             <button type="button" class="icon" id="addPicture" aria-label="Add pictures" title="Add pictures">
               <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" /><circle cx="7" cy="8" r="1.4" /><path d="m3 14.5 4-3.5 3 2.5 3.5-4 4 4" /></svg>
             </button>
-            <button type="button" class="icon" id="web" aria-label="Web search" aria-pressed="false" title="Web search: Claude can look things up. Each search costs extra.">
+            <button type="button" class="icon" id="web" aria-label="Web search" aria-pressed="true" title="Web search">
               <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c5 4.5 5 10.5 0 15M10 2.5c-5 4.5-5 10.5 0 15" /></svg>
             </button>
             <input type="file" id="pictureFiles" accept="image/*" multiple hidden aria-label="Pictures" />
@@ -111,7 +111,6 @@
             <button class="primary" id="send" aria-label="Send message">↑</button>
           </div>
           <p id="formatHint" hidden></p>
-          <p id="webHint" hidden>Web search is on. Claude decides when to search, up to 5 times per reply. Each search costs about 1 cent, plus the text it reads.</p>
         </form>
         <p id="caution" class="fine">Claude can make mistakes. Please double-check responses.</p>
         <section id="projectBody">
@@ -171,7 +170,7 @@
         <label class="check"><input type="checkbox" id="memoryEnabled" />Use this memory in replies</label>
         <label class="sr" for="memoryText">Memory</label>
         <textarea id="memoryText" maxlength="16000" dir="auto" placeholder="Nothing remembered yet. Write notes here, or let Claude build them from your chats and files."></textarea>
-        <p class="fine">Update from work asks Claude to read the recent chats and text files here and rewrite these notes. It makes one paid API request.</p>
+        <p class="fine">Update from work asks Claude to read the recent chats and text files here and rewrite these notes.</p>
         <p id="memoryError" role="alert"></p>
         <div class="actions end">
           <button type="button" id="refreshMemory" class="start">Update from work</button>

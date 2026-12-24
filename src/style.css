@@ -158,7 +158,7 @@ nav button[aria-current="true"] { background: var(--hover); font-weight: 550; }
 #format option { background: var(--raised); }
 #send { width: 34px; height: 34px; padding: 0; flex: none; font-size: 18px; }
 #web[aria-pressed="true"] { background: var(--accent); color: white; }
-#formatHint, #webHint { margin: 6px 4px 0; font-size: 13px; color: var(--muted); }
+#formatHint { margin: 6px 4px 0; font-size: 13px; color: var(--muted); }
 
 dialog { background: var(--page); color: var(--text); border: 1px solid var(--line); border-radius: 18px; padding: 24px; width: min(94vw, 500px); max-height: 90dvh; }
 dialog.wide { width: min(94vw, 720px); }

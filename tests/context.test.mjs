@@ -115,13 +115,13 @@ test("web replies keep sentences whole, cite sources once and continue after a p
     { type: "thinking", thinking: "", signature: "sig" }, { type: "text", text: "Let me look." },
     { type: "server_tool_use", id: "s2", name: "web_search", input: { query: "عماد" } }] });
   let calls = 0;
-  const endless = await converse({ messages: [] }, async () => (calls++, upstream(text(0, ["."]) + end("pause_turn"))));
-  assert.deepEqual([calls, endless.stop], [4, "pause_turn"]);
+  const long = await converse({ messages: [] }, async () => upstream(text(0, ["."]) + end(++calls < 12 ? "pause_turn" : "end_turn")));
+  assert.deepEqual([calls, long.stop], [12, "end_turn"]);
 });
-test("web search is only offered on request, with a limit", () => {
+test("web search is only offered when it is on, without a search limit", () => {
   assert.equal(buildRequest(null, null, [], "Hi", "m").tools, undefined);
   const on = buildRequest(null, null, [{ prompt: "p", output: "x[^web-1]\n\n[^web-1]: T" }], "Hi", "m", "", { webSearch: true });
-  assert.deepEqual(on.tools, [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }]);
+  assert.deepEqual(on.tools, [{ type: "web_search_20250305", name: "web_search" }]);
   assert.equal(on.messages[1].content, "x[^source-1]\n\n[^source-1]: T");
 });
 test("pictures go before their own message and are validated", () => {

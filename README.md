@@ -7,7 +7,7 @@ A private chat workspace for one invited collaborator, laid out like the Claude 
 - **Chats.** Type on the home screen to start a chat. Replies appear as they are written. Enter sends and Shift+Enter adds a line. On a phone, use the arrow button. Star, rename or delete a chat from its ⋯ menu.
 - **Projects.** A project page holds its chats, memory, instructions and files. Every chat in the project uses its instructions and memory.
 - **Pictures.** Add up to four per message with the picture button, or paste or drop them into the message box. They are resized in the browser and saved with the chat. The four newest are sent again with follow-up questions.
-- **Web search.** Turn on the globe button to let Claude search, up to five times per reply. It stays on until you turn it off or leave the chat. Sources appear as footnotes. Anthropic charges for each search ($10 per 1,000 in December 2026) on top of the text Claude reads.
+- **Web search.** On by default. Claude decides when and how often to search. The globe button turns it off until you open another chat. Sources appear as footnotes.
 - **Files.** Add PDF, DOCX, Markdown or plain text, or paste text. Each file has its own conversation and instructions.
 - **Search.** The sidebar search filters projects and chats by name.
 
