@@ -111,7 +111,7 @@ Until you supply the two public configuration values, Pages displays a setup scr
 
 ### Keep the Supabase project awake
 
-Supabase can pause a free project after a week with little database activity. The **Keep Supabase awake** workflow sends one small read-only query every Monday and Thursday, and you can also run it from the Actions tab. In **Settings → Secrets and variables → Actions → Secrets**, add:
+Supabase can pause a free project after a week with little database activity. The **Keep Supabase awake** workflow sends one small read-only query every Monday and Wednesday, and you can also run it from the Actions tab. In **Settings → Secrets and variables → Actions → Secrets**, add:
 
 | Secret | Value |
 | --- | --- |
