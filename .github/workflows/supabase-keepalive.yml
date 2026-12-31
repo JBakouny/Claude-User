@@ -40,3 +40,28 @@ jobs:
             message=$(jq -r '.message // empty' "$body" 2>/dev/null | head -n 1 | cut -c 1-200) || true
             fail "Unexpected HTTP $status. ${message:-No error message returned.}"
           fi
+
+  # GitHub disables schedules in a public repository after 60 days without activity.
+  # Enabling this workflow again on every run restarts that countdown without a commit.
+  # This is a separate job so it still runs when the query fails, and so the write
+  # token and the Supabase secrets are never in the same job.
+  stay-enabled:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep this schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3; do
+            if gh api --method PUT --silent \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/supabase-keepalive.yml/enable"; then
+              echo "GitHub accepted the request to keep this schedule enabled."
+              exit 0
+            fi
+            [ "$attempt" = 3 ] || sleep 10
+          done
+          echo "::error title=Schedule not renewed::GitHub refused to re-enable this workflow. It may stop after 60 days without repository activity."
+          exit 1
