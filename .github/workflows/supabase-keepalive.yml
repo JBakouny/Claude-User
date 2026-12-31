@@ -1,8 +1,8 @@
 name: Keep Supabase awake
 on:
   schedule:
-    # Mondays at 05:23 UTC, away from the busy start of the hour.
-    - cron: "23 5 * * 1"
+    # Mondays and Thursdays at 05:23 UTC, away from the busy start of the hour.
+    - cron: "23 5 * * 1,4"
   workflow_dispatch:
 permissions: {}
 concurrency:
