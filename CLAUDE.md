@@ -33,6 +33,8 @@ Rules that are easy to break:
 - The repository is public. Keep real project content, memories and exports out of it, including test fixtures.
 - Never edit a migration that has been applied. Add a new one.
 
+`.github/workflows/supabase-keepalive.yml` sends one signed-out read of `projects` every Monday to keep the Supabase project from being paused. It uses the repository secrets SUPABASE_URL and SUPABASE_ANON_KEY. Anon has no table access, so a refusal from Postgres (401 with code 42501) is the passing result. Any other answer fails the run. If anon grants on `projects` change, update the workflow too.
+
 Production is https://jbakouny.github.io/Claude-User/ with Supabase project odgddxygwbyzghgwbuwl (organization Claude, project Claude-User). Keep that project. Public sign-ups are disabled there.
 
 ## Set up a development workstation

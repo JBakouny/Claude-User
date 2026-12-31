@@ -109,6 +109,17 @@ Until you supply the two public configuration values, Pages displays a setup scr
 
 4. Sign in as the allowed user, create a project, upload a short source, set instructions and generate a draft. Confirm that the draft survives signing out and back in and the request appears under the correct Anthropic workspace. An authenticated non-member should be denied. Browser requests go to Supabase; an Anthropic key must never appear in browser storage, network requests or the generated dist/.
 
+### Keep the Supabase project awake
+
+Supabase can pause a free project after a week with little database activity. The **Keep Supabase awake** workflow sends one small read-only query every Monday, and you can also run it from the Actions tab. In **Settings → Secrets and variables → Actions → Secrets**, add:
+
+| Secret | Value |
+| --- | --- |
+| SUPABASE_URL | Project URL, the same value as the VITE_SUPABASE_URL variable |
+| SUPABASE_ANON_KEY | Publishable (anon) key, the same value as VITE_SUPABASE_PUBLISHABLE_KEY. Never use the secret or service-role key |
+
+The query is refused because signed-out visitors cannot read any table. That refusal comes from the database, so the run passes. The run fails if a secret is missing, the key is wrong, the project cannot be reached or the answer is anything else. GitHub turns off scheduled workflows in a public repository after 60 days without repository activity. Re-enable the workflow in the Actions tab if that happens.
+
 ## Local development
 
 Use Node 24, run npm ci, copy .env.example to .env.local, and enter the public Supabase values. Run npm run dev. For a separate development backend, set SITE_ORIGIN to the exact local development origin. Run npm test and npm run build to verify changes. Tests exercise the actual access policies in embedded Postgres and verify the Messages API payload without incurring charges. Deploying the static site alone does not configure billing, auth or the database.

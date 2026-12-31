@@ -1,0 +1,42 @@
+name: Keep Supabase awake
+on:
+  schedule:
+    # Mondays at 05:23 UTC, away from the busy start of the hour.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send one read-only query
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          fail() { echo "::error title=Supabase keepalive failed::$1"; exit 1; }
+          [ -n "$SUPABASE_URL" ] || fail "Repository secret SUPABASE_URL is missing."
+          [ -n "$SUPABASE_ANON_KEY" ] || fail "Repository secret SUPABASE_ANON_KEY is missing."
+
+          body="$RUNNER_TEMP/response.json"
+          status=$(curl -sS --max-time 30 --retry 3 --retry-delay 10 --retry-all-errors \
+            -o "$body" -w '%{http_code}' -H "apikey: $SUPABASE_ANON_KEY" \
+            "${SUPABASE_URL%/}/rest/v1/projects?select=id&limit=1") \
+            || fail "Could not reach Supabase. Check SUPABASE_URL and whether the project is paused."
+
+          # Signed-out visitors have no access to any table, so the healthy answer is
+          # Postgres refusing the read: HTTP 401 with SQLSTATE 42501. A wrong key also
+          # gives 401, but the gateway rejects it before Postgres and sends no such code.
+          if [ "$status" = 401 ] && jq -e '.code == "42501"' "$body" >/dev/null 2>&1; then
+            echo "Postgres answered and refused the signed-out read, as expected."
+          elif [ "$status" = 200 ]; then
+            # Do not print the body: these logs are public.
+            fail "Signed-out visitors can read the projects table. Check its grants and row-level security."
+          else
+            message=$(jq -r '.message // empty' "$body" 2>/dev/null | head -n 1 | cut -c 1-200) || true
+            fail "Unexpected HTTP $status. ${message:-No error message returned.}"
+          fi
