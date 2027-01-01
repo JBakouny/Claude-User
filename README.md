@@ -111,14 +111,9 @@ Until you supply the two public configuration values, Pages displays a setup scr
 
 ### Keep the Supabase project awake
 
-Supabase can pause a free project after a week with little database activity. The **Keep Supabase awake** workflow sends one small read-only query every Monday, Wednesday and Friday, and you can also run it from the Actions tab. In **Settings → Secrets and variables → Actions → Secrets**, add:
+Supabase can pause a free project after a week with little database activity. The **Keep Supabase awake** workflow sends one small read-only query every Monday, Wednesday and Friday, and you can also run it from the Actions tab. It uses the **VITE_SUPABASE_URL** and **VITE_SUPABASE_PUBLISHABLE_KEY** variables from step 2 above, so there is nothing else to set up.
 
-| Secret | Value |
-| --- | --- |
-| SUPABASE_URL | Project URL, the same value as the VITE_SUPABASE_URL variable |
-| SUPABASE_ANON_KEY | Publishable (anon) key, the same value as VITE_SUPABASE_PUBLISHABLE_KEY. Never use the secret or service-role key |
-
-The query is refused because signed-out visitors cannot read any table. That refusal comes from the database, so the run passes. The run fails if a secret is missing, the key is wrong, the project cannot be reached or the answer is anything else. GitHub turns off scheduled workflows in a public repository after 60 days without repository activity. To prevent that, each run also re-enables the workflow through GitHub's API with the token GitHub provides, so there is no extra secret to add and no commit is made. If the schedule ever stops, re-enable it in the Actions tab.
+The query is refused because signed-out visitors cannot read any table. That refusal comes from the database, so the run passes. The run fails if a variable is missing, the key is wrong, the project cannot be reached or the answer is anything else. GitHub turns off scheduled workflows in a public repository after 60 days without repository activity. To prevent that, each run also re-enables the workflow through GitHub's API with the token GitHub provides, so you do not need a secret and no commit is made. If the schedule ever stops, re-enable it in the Actions tab.
 
 ## Local development
 

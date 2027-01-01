@@ -15,18 +15,19 @@ jobs:
     steps:
       - name: Send one read-only query
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          # The same public values that pages.yml builds into the site.
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           fail() { echo "::error title=Supabase keepalive failed::$1"; exit 1; }
-          [ -n "$SUPABASE_URL" ] || fail "Repository secret SUPABASE_URL is missing."
-          [ -n "$SUPABASE_ANON_KEY" ] || fail "Repository secret SUPABASE_ANON_KEY is missing."
+          [ -n "$SUPABASE_URL" ] || fail "Repository variable VITE_SUPABASE_URL is missing."
+          [ -n "$SUPABASE_ANON_KEY" ] || fail "Repository variable VITE_SUPABASE_PUBLISHABLE_KEY is missing."
 
           body="$RUNNER_TEMP/response.json"
           status=$(curl -sS --max-time 30 --retry 3 --retry-delay 10 --retry-all-errors \
             -o "$body" -w '%{http_code}' -H "apikey: $SUPABASE_ANON_KEY" \
             "${SUPABASE_URL%/}/rest/v1/projects?select=id&limit=1") \
-            || fail "Could not reach Supabase. Check SUPABASE_URL and whether the project is paused."
+            || fail "Could not reach Supabase. Check VITE_SUPABASE_URL and whether the project is paused."
 
           # Signed-out visitors have no access to any table, so the healthy answer is
           # Postgres refusing the read: HTTP 401 with SQLSTATE 42501. A wrong key also
@@ -43,8 +44,8 @@ jobs:
 
   # GitHub disables schedules in a public repository after 60 days without activity.
   # Enabling this workflow again on every run restarts that countdown without a commit.
-  # This is a separate job so it still runs when the query fails, and so the write
-  # token and the Supabase secrets are never in the same job.
+  # This is a separate job so it still runs when the query fails, and so only this
+  # job gets a token that can write.
   stay-enabled:
     runs-on: ubuntu-latest
     timeout-minutes: 5
